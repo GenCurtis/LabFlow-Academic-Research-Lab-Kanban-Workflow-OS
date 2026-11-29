@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-11-29",
+  "notes": "Grandfathered files above 1000 lines / 150KB. The policy linter allows +50 lines and +10% bytes of growth; any more requires a reviewed split or an explicit baseline update. New files are capped at 1000 lines / 150KB.",
+  "growthGraceLines": 50,
+  "growthGraceBytes": 0.1,
+  "fileLines": {
+    "src/components/settings/NotificationsTab.tsx": 1112,
+    "src/components/ArchitectureCloudView.tsx": 2372,
+    "src/components/WeeklyTodosView.tsx": 1289,
+    "src/context/LabFlowContext.tsx": 3912,
+    "src/data/cabLabPreset.ts": 1129
+  },
+  "reasons": {
+    "src/context/LabFlowContext.tsx": "P1 literature/resource wiring added to the central provider; next refactor extracts cache/serialize/action modules."
+  },
+  "fileBytes": {
+    "src/components/ArchitectureCloudView.tsx": 108511,
+    "src/context/LabFlowContext.tsx": 130526,
+    "src/components/WeeklyTodosView.tsx": 61625,
+    "src/components/settings/NotificationsTab.tsx": 48999,
+    "src/data/cabLabPreset.ts": 41199
+  }
+}

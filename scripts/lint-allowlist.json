@@ -1,0 +1,11 @@
+{
+  "notes": "Public mutations require an explicit, expiring exception. Add a reason and a review date; the linter fails once the date passes.",
+  "apiPublicMutations": [
+    {
+      "file": "src/app/api/auth/register/route.ts",
+      "exportName": "POST",
+      "reason": "Public self-registration; rate-limited to 20/hour, PIN hashed server-side, role pinned to STUDENT_RA/AUDITOR_GUEST.",
+      "expires": "2027-06-30"
+    }
+  ]
+}

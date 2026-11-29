@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ui-shell",
+    "name": "UI Shell / Views / Modals",
+    "communities": [0, 16, 25, 32]
+  },
+  {
+    "id": "domain-state",
+    "name": "Domain Rules / Types / UI State",
+    "communities": [1, 8, 37]
+  },
+  {
+    "id": "server-persistence",
+    "name": "Server Persistence / Auth / Integration APIs",
+    "communities": [5, 9, 18, 22, 36]
+  },
+  {
+    "id": "projects-semesters",
+    "name": "Projects / Semester Lineage / Venues / Drag Matrix",
+    "communities": [6, 12, 13, 24]
+  },
+  {
+    "id": "tasks-kanban",
+    "name": "Task Logic Tree / Kanban Cards / Assets",
+    "communities": [11, 17]
+  },
+  {
+    "id": "ai-import",
+    "name": "AI Document Import",
+    "communities": [14]
+  },
+  {
+    "id": "notifications",
+    "name": "Notification Payloads / External Channels",
+    "communities": [7]
+  },
+  {
+    "id": "theme",
+    "name": "Theme / Typography",
+    "communities": [10]
+  },
+  {
+    "id": "build-deploy",
+    "name": "Build / Config / Deployment / CI",
+    "communities": [2, 3, 4, 15, 19, 20, 21, 23, 26, 27, 28, 29, 30, 31, 33, 34, 35]
+  }
+]

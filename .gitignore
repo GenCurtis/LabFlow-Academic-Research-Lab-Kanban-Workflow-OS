@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated agent graph artifacts (rebuild with scripts/refresh-agent-map.ps1)
+/graphify-out/
+/repomix-output.*
