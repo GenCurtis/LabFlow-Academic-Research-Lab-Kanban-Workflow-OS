@@ -90,7 +90,7 @@ export const AdminPasswordModal: React.FC = () => {
                 setInputPass(e.target.value);
                 if (errorMsg) setErrorMsg(false);
               }}
-              placeholder={language === 'zh' ? '默认初始密码为 admin888' : 'Default password: admin888'}
+              placeholder={language === 'zh' ? '请输入管理员密码' : 'Enter admin password'}
               className={`w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border transition-all focus:outline-none ${
                 errorMsg
                   ? 'border-rose-500 ring-2 ring-rose-500/20 text-rose-600'

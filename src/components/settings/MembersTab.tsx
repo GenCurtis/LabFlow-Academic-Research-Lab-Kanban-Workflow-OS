@@ -12,6 +12,7 @@ import {
   CheckCircle,
   Flame,
   GitMerge,
+  KeyRound,
   MessageSquare,
   Pencil,
   Trash2,
@@ -37,11 +38,16 @@ export const MembersTab: React.FC = () => {
     canAssignMemberRole,
     language,
     t,
+    addToast,
   } = useLabFlow();
 
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [isAddingMember, setIsAddingMember] = useState<boolean>(false);
   const [addFormKey, setAddFormKey] = useState<number>(0);
+  const [resetTarget, setResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const [resetPin, setResetPin] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [isResettingPin, setIsResettingPin] = useState(false);
 
   const workloadMap = useMemo(
     () => computeMemberWorkloadMap(members, projects, tasks, directRequests),
@@ -49,6 +55,52 @@ export const MembersTab: React.FC = () => {
   );
 
   const duplicateGroups = useMemo(() => findDuplicateMemberGroups(members), [members]);
+
+  const submitResetPin = async () => {
+    if (!resetTarget || isResettingPin) return;
+    const cleanPin = resetPin.trim();
+    if (cleanPin.length < 4) {
+      setResetError(
+        language === 'zh' ? 'PIN 至少需要 4 位' : 'PIN must be at least 4 characters'
+      );
+      return;
+    }
+    setIsResettingPin(true);
+    setResetError('');
+    try {
+      const res = await fetch('/api/auth/member/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId: resetTarget.id, newPin: cleanPin }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setResetError(
+          body.error === 'MEMBER_NOT_FOUND'
+            ? language === 'zh'
+              ? '未找到该成员'
+              : 'Member not found'
+            : language === 'zh'
+            ? '重置失败，请确认管理员已解锁'
+            : 'Reset failed; make sure the admin session is unlocked'
+        );
+        return;
+      }
+      addToast(
+        language === 'zh' ? '成员 PIN 已重置' : 'Member PIN reset',
+        resetTarget.name,
+        'success'
+      );
+      setResetTarget(null);
+      setResetPin('');
+    } catch {
+      setResetError(
+        language === 'zh' ? '无法连接服务器' : 'Could not reach the server'
+      );
+    } finally {
+      setIsResettingPin(false);
+    }
+  };
 
   return (
     <div className="space-y-4 animate-in fade-in duration-150">
@@ -78,6 +130,54 @@ export const MembersTab: React.FC = () => {
           {language === 'zh'
             ? '👑 导师委派权限：可在下方将任意成员设为「🛡️ 系统管理员（学生协管）」，其权限仅次于导师、高于所有普通成员，协助日常管理及沟通协调。'
             : '👑 PI Delegation: Assign any lab member as "🛡️ System Admin" below to delegate coordination authority second only to the PI.'}
+        </div>
+      )}
+
+      {effectiveIsAdmin && resetTarget && (
+        <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 space-y-2">
+          <div className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+            {language === 'zh'
+              ? `为 ${resetTarget.name} 重置 PIN`
+              : `Reset PIN for ${resetTarget.name}`}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="password"
+              value={resetPin}
+              onChange={(event) => {
+                setResetPin(event.target.value);
+                setResetError('');
+              }}
+              placeholder={language === 'zh' ? '新 PIN（至少4位）' : 'New PIN (4+ chars)'}
+              className="flex-1 min-w-[180px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={() => void submitResetPin()}
+              disabled={isResettingPin}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold"
+            >
+              {isResettingPin
+                ? language === 'zh'
+                  ? '保存中...'
+                  : 'Saving...'
+                : language === 'zh'
+                ? '保存'
+                : 'Save'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setResetTarget(null);
+                setResetPin('');
+                setResetError('');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold"
+            >
+              {language === 'zh' ? '取消' : 'Cancel'}
+            </button>
+          </div>
+          {resetError && <div className="text-[11px] text-rose-600">{resetError}</div>}
         </div>
       )}
 
@@ -288,6 +388,21 @@ export const MembersTab: React.FC = () => {
                       className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-300 text-[11px] font-medium transition-colors"
                     >
                       {t.setAsActiveUser}
+                    </button>
+                  )}
+
+                  {effectiveIsAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTarget({ id: m.id, name: displayName });
+                        setResetPin('');
+                        setResetError('');
+                      }}
+                      className="p-1 rounded text-slate-400 hover:text-indigo-600 transition-colors"
+                      title={language === 'zh' ? '重置成员 PIN' : 'Reset member PIN'}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
                     </button>
                   )}
 

@@ -278,14 +278,14 @@ export const BackupTab: React.FC = () => {
               onChange={(e) => setNewAdminPass(e.target.value)}
               placeholder={
                 language === 'zh'
-                  ? '输入新密码（至少4位，默认: admin888）'
-                  : 'New password (min 4 chars)'
+                  ? '输入新密码（至少8位）'
+                  : 'New password (min 8 chars)'
               }
               className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-50"
             />
             <button
               type="button"
-              disabled={!effectiveIsAdmin || isUpdatingPass || newAdminPass.trim().length < 4}
+              disabled={!effectiveIsAdmin || isUpdatingPass || newAdminPass.trim().length < 8}
               onClick={handleUpdatePassword}
               className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold shrink-0"
             >

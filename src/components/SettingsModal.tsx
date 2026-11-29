@@ -5,8 +5,10 @@ import { useLabFlow } from '@/context/LabFlowContext';
 import { SettingsTab } from '@/types';
 import {
   Bell,
+  BookOpen,
   Bookmark,
   Database,
+  History,
   Layers,
   Lock,
   Palette,
@@ -21,6 +23,8 @@ import { ResourcesTab } from '@/components/settings/ResourcesTab';
 import { StagesTab } from '@/components/settings/StagesTab';
 import { VenuesTab } from '@/components/settings/VenuesTab';
 import { NotificationsTab } from '@/components/settings/NotificationsTab';
+import { LiteratureTab } from '@/components/settings/LiteratureTab';
+import { AuditTab } from '@/components/settings/AuditTab';
 import { BackupTab } from '@/components/settings/BackupTab';
 
 export const SettingsModal: React.FC = () => {
@@ -46,6 +50,16 @@ export const SettingsModal: React.FC = () => {
     { id: 'stages', label: t.tabStages, icon: <Layers className="w-4 h-4" /> },
     { id: 'venues', label: t.tabVenues, icon: <Bookmark className="w-4 h-4" /> },
     { id: 'notifications', label: t.tabNotifications, icon: <Bell className="w-4 h-4" /> },
+    {
+      id: 'literature',
+      label: language === 'zh' ? '文献库' : 'Literature',
+      icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      id: 'audit',
+      label: language === 'zh' ? '审计日志' : 'Audit Log',
+      icon: <History className="w-4 h-4" />,
+    },
     { id: 'backup', label: t.tabBackup, icon: <Database className="w-4 h-4" /> },
   ];
 
@@ -82,7 +96,11 @@ export const SettingsModal: React.FC = () => {
             {tabs.map((tab) => {
               const isActive = activeSettingsTab === tab.id;
               const isRestricted =
-                tab.id !== 'appearance' && tab.id !== 'notifications' && !canManageLab();
+                (tab.id !== 'appearance' &&
+                  tab.id !== 'notifications' &&
+                  tab.id !== 'literature' &&
+                  !canManageLab()) ||
+                (tab.id === 'audit' && !effectiveIsAdmin);
               return (
                 <button
                   key={tab.id}
@@ -135,6 +153,8 @@ export const SettingsModal: React.FC = () => {
             {activeSettingsTab === 'stages' && <StagesTab />}
             {activeSettingsTab === 'venues' && <VenuesTab />}
             {activeSettingsTab === 'notifications' && <NotificationsTab />}
+            {activeSettingsTab === 'literature' && <LiteratureTab />}
+            {activeSettingsTab === 'audit' && effectiveIsAdmin && <AuditTab />}
             {activeSettingsTab === 'backup' && <BackupTab />}
           </div>
         </div>

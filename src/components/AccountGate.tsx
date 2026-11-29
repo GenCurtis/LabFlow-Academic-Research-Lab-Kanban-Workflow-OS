@@ -79,8 +79,6 @@ export const AccountGate: React.FC = () => {
   );
   const [selectedMemberId, setSelectedMemberId] = useState<string>(defaultLoginId);
   const [loginPin, setLoginPin] = useState('');
-  const [loginBindPin, setLoginBindPin] = useState('');
-  const [loginBindConfirmPin, setLoginBindConfirmPin] = useState('');
   const [showLoginPin, setShowLoginPin] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -110,7 +108,7 @@ export const AccountGate: React.FC = () => {
     });
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegError('');
 
@@ -124,8 +122,8 @@ export const AccountGate: React.FC = () => {
     if (matchingExistingMembers.length > 0 && !confirmDifferentPerson) {
       setRegError(
         isZh
-          ? '检测到重名账户，请先在下方直接认领登录；确属同名不同人请勾选确认。'
-          : 'An account with this name already exists. Claim it below or confirm registering a distinct profile.'
+          ? '检测到重名账户，请先选择已有账户登录；确属同名不同人请勾选确认。'
+          : 'An account with this name already exists. Sign in with it below, or confirm registering a distinct profile.'
       );
       return;
     }
@@ -153,6 +151,12 @@ export const AccountGate: React.FC = () => {
       pin: pin.trim(),
       preferredViews: sanitizedViews,
       defaultView: resolvedDefault,
+    }).then((member) => {
+      if (!member) {
+        setRegError(
+          isZh ? '注册失败，请检查信息后重试' : 'Registration failed, please review and retry'
+        );
+      }
     });
   };
 
@@ -162,31 +166,11 @@ export const AccountGate: React.FC = () => {
     setLoginError('');
 
     if (needsInitialPinBind) {
-      if (loginBindPin.trim().length < 4) {
-        setLoginError(
-          isZh ? '首次登录请设置至少 4 位个人密码 / PIN' : 'Please set a personal PIN (4+ chars)'
-        );
-        return;
-      }
-      if (loginBindPin.trim() !== loginBindConfirmPin.trim()) {
-        setLoginError(isZh ? '两次输入的密码 / PIN 不一致' : 'PINs do not match');
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const result = await loginAsMember(
-          selectedMember.id,
-          loginBindPin.trim(),
-          loginBindPin.trim()
-        );
-        if (!result.ok) {
-          setLoginError(
-            result.error || (isZh ? '登录失败，请重试' : 'Sign in failed, please retry')
-          );
-        }
-      } finally {
-        setIsSubmitting(false);
-      }
+      setLoginError(
+        isZh
+          ? '该账号尚未激活。请让管理员在“设置 → 成员管理”中为其设置 PIN，然后再登录。'
+          : 'This profile is not activated. Ask a lab admin to set its PIN in Settings → Members, then sign in.'
+      );
       return;
     }
 
@@ -293,8 +277,8 @@ export const AccountGate: React.FC = () => {
                   <div className="space-y-1">
                     <div className="font-semibold">
                       {isZh
-                        ? '系统中已存在同名账号，可直接认领登录避免重复建号：'
-                        : 'An existing profile matches this name. Claim it to avoid duplicates:'}
+                        ? '系统中已存在同名账号，请选择该账户登录；若尚未设置 PIN，请联系管理员：'
+                        : 'An existing profile matches this name. Sign in with it; if it has no PIN, ask a lab admin:'}
                     </div>
                   </div>
                 </div>
@@ -322,7 +306,7 @@ export const AccountGate: React.FC = () => {
                         className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0 flex items-center gap-1"
                       >
                         <UserCheck className="w-3 h-3" />
-                        <span>{isZh ? '认领登录' : 'Claim & Sign In'}</span>
+                        <span>{isZh ? '去登录' : 'Sign In'}</span>
                       </button>
                     </div>
                   ))}
@@ -394,8 +378,8 @@ export const AccountGate: React.FC = () => {
                   <div className="space-y-1">
                     <div className="font-semibold">
                       {isZh
-                        ? '系统中已存在同名账号，可直接认领登录避免重复建号：'
-                        : 'An existing profile matches this name. Claim it to avoid duplicates:'}
+                        ? '系统中已存在同名账号，请选择该账户登录；若尚未设置 PIN，请联系管理员：'
+                        : 'An existing profile matches this name. Sign in with it; if it has no PIN, ask a lab admin:'}
                     </div>
                   </div>
                 </div>
@@ -423,7 +407,7 @@ export const AccountGate: React.FC = () => {
                         className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0 flex items-center gap-1"
                       >
                         <UserCheck className="w-3 h-3" />
-                        <span>{isZh ? '认领登录' : 'Claim & Sign In'}</span>
+                        <span>{isZh ? '去登录' : 'Sign In'}</span>
                       </button>
                     </div>
                   ))}
@@ -483,8 +467,8 @@ export const AccountGate: React.FC = () => {
                   <div className="space-y-1">
                     <div className="font-semibold">
                       {isZh
-                        ? '系统中已存在同名账号，可直接认领登录避免重复建号：'
-                        : 'An existing profile matches this name. Claim it to avoid duplicates:'}
+                        ? '系统中已存在同名账号，请选择该账户登录；若尚未设置 PIN，请联系管理员：'
+                        : 'An existing profile matches this name. Sign in with it; if it has no PIN, ask a lab admin:'}
                     </div>
                   </div>
                 </div>
@@ -512,7 +496,7 @@ export const AccountGate: React.FC = () => {
                         className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold shrink-0 flex items-center gap-1"
                       >
                         <UserCheck className="w-3 h-3" />
-                        <span>{isZh ? '认领登录' : 'Claim & Sign In'}</span>
+                        <span>{isZh ? '去登录' : 'Sign In'}</span>
                       </button>
                     </div>
                   ))}
@@ -662,8 +646,6 @@ export const AccountGate: React.FC = () => {
                   setSelectedMemberId(e.target.value);
                   setLoginError('');
                   setLoginPin('');
-                  setLoginBindPin('');
-                  setLoginBindConfirmPin('');
                 }}
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
               >
@@ -675,73 +657,53 @@ export const AccountGate: React.FC = () => {
               </select>
             </div>
 
-            {selectedMember && needsInitialPinBind ? (
-              <div className="space-y-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/30 p-3.5">
+            {selectedMember && needsInitialPinBind && (
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-950/30 p-3.5">
                 <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                   {isZh
-                    ? '该预置账户尚未设置个人密码 / PIN，请先绑定一个至少 4 位的个人 PIN，之后登录和切换账户都将使用此 PIN 验证。'
-                    : 'This existing profile has no personal PIN yet. Set a 4+ character PIN to claim and protect it.'}
+                    ? '该账户尚未激活。请让管理员在「设置 → 成员管理」中为其设置 PIN，然后再登录。'
+                    : 'This profile is not activated. Ask a lab admin to set its PIN in Settings → Members, then sign in.'}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input
-                    type="password"
-                    required
-                    minLength={4}
-                    value={loginBindPin}
-                    onChange={(e) => setLoginBindPin(e.target.value)}
-                    placeholder={isZh ? '设置 4 位以上 PIN' : 'Set 4+ char PIN'}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={4}
-                    value={loginBindConfirmPin}
-                    onChange={(e) => setLoginBindConfirmPin(e.target.value)}
-                    placeholder={isZh ? '确认 PIN' : 'Confirm PIN'}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-                  {selectedMember?.accessRole === 'ADMIN_PI'
-                    ? isZh
-                      ? '输入 PI 管理员密码'
-                      : 'Enter Admin PI Password'
-                    : isZh
-                      ? '输入个人密码 / PIN'
-                      : 'Enter Personal PIN / Password'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showLoginPin ? 'text' : 'password'}
-                    value={loginPin}
-                    onChange={(e) => setLoginPin(e.target.value)}
-                    placeholder={
-                      selectedMember?.accessRole === 'ADMIN_PI'
-                        ? isZh
-                          ? '管理员密码'
-                          : 'Admin password'
-                        : isZh
-                          ? '输入你注册时设置的 PIN'
-                          : 'Enter your personal PIN'
-                    }
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-9 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPin((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    tabIndex={-1}
-                  >
-                    {showLoginPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
               </div>
             )}
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                {selectedMember?.accessRole === 'ADMIN_PI'
+                  ? isZh
+                    ? '输入 PI 管理员密码'
+                    : 'Enter Admin PI Password'
+                  : isZh
+                    ? '输入个人密码 / PIN'
+                    : 'Enter Personal PIN / Password'}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type={showLoginPin ? 'text' : 'password'}
+                  value={loginPin}
+                  onChange={(e) => setLoginPin(e.target.value)}
+                  placeholder={
+                    selectedMember?.accessRole === 'ADMIN_PI'
+                      ? isZh
+                        ? '管理员密码'
+                        : 'Admin password'
+                      : isZh
+                        ? '输入你注册时设置的 PIN'
+                        : 'Enter your personal PIN'
+                  }
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-9 py-2.5 text-sm focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPin((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  tabIndex={-1}
+                >
+                  {showLoginPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
 
             {loginError && (
               <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">

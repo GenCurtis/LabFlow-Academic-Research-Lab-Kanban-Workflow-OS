@@ -49,6 +49,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarClock,
+  Camera,
   ChevronDown,
   ChevronRight,
   Download,
@@ -98,6 +99,7 @@ const ProjectEditorModal: React.FC<ProjectEditorModalProps> = ({
     language,
     effectiveIsAdmin,
     currentAccessRole,
+    addToast,
   } = useLabFlow();
   const isZh = language === 'zh';
 
@@ -323,6 +325,38 @@ const ProjectEditorModal: React.FC<ProjectEditorModalProps> = ({
       }
     }
     onClose();
+  };
+
+  const handleFreezeSnapshot = async () => {
+    if (!initialProject) return;
+    try {
+      const res = await fetch(`/api/projects/${initialProject.id}/snapshot`, {
+        method: 'POST',
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        snapshot?: { hash?: string };
+        error?: string;
+      };
+      if (!res.ok) {
+        addToast(
+          isZh ? '快照失败' : 'Snapshot failed',
+          body.error || (isZh ? '请确认项目权限' : 'Check project permissions'),
+          'warning'
+        );
+        return;
+      }
+      addToast(
+        isZh ? '项目快照已冻结' : 'Project snapshot frozen',
+        body.snapshot?.hash ? body.snapshot.hash.slice(0, 12) : '',
+        'success'
+      );
+    } catch {
+      addToast(
+        isZh ? '快照失败' : 'Snapshot failed',
+        isZh ? '无法连接服务器' : 'Could not reach the server',
+        'warning'
+      );
+    }
   };
 
   const inputClass =
@@ -1148,6 +1182,20 @@ const ProjectEditorModal: React.FC<ProjectEditorModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              {initialProject &&
+                (effectiveIsAdmin ||
+                  currentAccessRole === 'SYS_ADMIN' ||
+                  initialProject.leadAuthorId === currentUserId ||
+                  initialProject.piId === currentUserId) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleFreezeSnapshot()}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{isZh ? '冻结快照' : 'Freeze snapshot'}</span>
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={onClose}

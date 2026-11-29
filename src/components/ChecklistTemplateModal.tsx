@@ -40,14 +40,13 @@ export const ChecklistTemplateModal: React.FC = () => {
     resetChecklistTemplates,
     injectTemplateToTask,
     injectTemplateToWeeklyTodos,
-    currentAccessRole,
-    effectiveIsAdmin,
+    canManageLab,
     language,
     addToast,
   } = useLabFlow();
 
   const isZh = language === 'zh';
-  const canEditTemplates = currentAccessRole !== 'AUDITOR_GUEST' || effectiveIsAdmin;
+  const canEditTemplates = canManageLab();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');

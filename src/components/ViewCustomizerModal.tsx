@@ -74,7 +74,7 @@ export const ViewCustomizerModal: React.FC = () => {
     setIsViewCustomizerOpen(false);
   };
 
-  const handleUpdatePin = () => {
+  const handleUpdatePin = async () => {
     setPinError('');
     if (newPin.trim().length < 4) {
       setPinError(
@@ -86,7 +86,7 @@ export const ViewCustomizerModal: React.FC = () => {
       setPinError(isZh ? '两次输入的新 PIN 不一致' : 'PINs do not match');
       return;
     }
-    const res = updateMyPin(currentPin.trim(), newPin.trim());
+    const res = await updateMyPin(currentPin.trim(), newPin.trim());
     if (!res.ok) {
       setPinError(res.error || (isZh ? '修改失败' : 'Failed to update PIN'));
       return;

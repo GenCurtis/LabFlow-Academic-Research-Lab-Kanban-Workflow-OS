@@ -9,13 +9,16 @@ import {
   Clock,
   User,
   CheckCircle2,
+  History,
 } from 'lucide-react';
+import { movementLabel } from '@/utils/resourceMovements';
 
 export const ResourceModal: React.FC = () => {
   const {
     isResourceModalOpen,
     setIsResourceModalOpen,
     resources,
+    resourceMovements,
     claimResource,
     releaseResource,
     members,
@@ -27,9 +30,12 @@ export const ResourceModal: React.FC = () => {
   } = useLabFlow();
 
   const [selectedResourceId, setSelectedResourceId] = useState<string>(resources[1]?.id || resources[0]?.id || '');
-  const [claimUser, setClaimUser] = useState<string>(currentMember?.nameEn || members[0]?.nameEn || 'Member');
+  const [claimUser, setClaimUser] = useState<string>(
+    currentMember?.nameEn || currentMember?.nameZh || 'Member'
+  );
   const [jobName, setJobName] = useState<string>('Data Collection / Experiment Batch');
   const [hours, setHours] = useState<number>(8);
+  const recentMovements = resourceMovements.slice(-8).reverse();
 
   if (!isResourceModalOpen) return null;
 
@@ -193,6 +199,45 @@ export const ResourceModal: React.FC = () => {
           })}
         </div>
 
+        {/* Movement ledger */}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 mb-2">
+            <History className="w-4 h-4 text-indigo-500" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {language === 'zh' ? '最近资源事件' : 'Recent Resource Events'}
+            </h3>
+          </div>
+          {recentMovements.length === 0 ? (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {language === 'zh'
+                ? '暂无事件；认领或释放资源后会出现在这里。'
+                : 'No events yet. Claims and releases will appear here.'}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {recentMovements.map((movement) => {
+                const resource = resources.find((item) => item.id === movement.resourceId);
+                return (
+                  <div
+                    key={movement.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {movementLabel(movement, resource, language)}
+                    </span>
+                    <span className="text-slate-400">
+                      {movement.hoursDelta !== undefined && movement.hoursDelta !== 0
+                        ? `${movement.hoursDelta > 0 ? '+' : ''}${movement.hoursDelta}h · `
+                        : ''}
+                      {new Date(movement.at).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US')}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Claim Form */}
         <form
           onSubmit={handleClaim}
@@ -232,8 +277,15 @@ export const ResourceModal: React.FC = () => {
                 onChange={(e) => setClaimUser(e.target.value)}
                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-200 focus:outline-none focus:border-indigo-500/60"
               >
-                {members.map((m) => (
-                  <option key={m.id} value={m.nameEn} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200">
+                {(canManageLab() || effectiveIsAdmin
+                  ? members
+                  : members.filter((m) => m.id === currentMember.id)
+                ).map((m) => (
+                  <option
+                    key={m.id}
+                    value={m.nameEn || m.nameZh}
+                    className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200"
+                  >
                     {language === 'zh' ? m.nameZh : m.nameEn}
                   </option>
                 ))}
