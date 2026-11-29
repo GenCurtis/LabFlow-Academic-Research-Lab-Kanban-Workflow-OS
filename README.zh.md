@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Desktop%20Installable-emerald?style=flat-square)](https://web.dev/progressive-web-apps/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg?style=flat-square)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=flat-square)](LICENSE)
 
 ---
 
@@ -35,9 +35,10 @@ Academic research is fundamentally governed by publication deadlines (DDLs), col
 - **Notion / Trello**：全员视图容易一上来信息过载，缺乏三类科研成果区分、点对点隐私交流、投稿倒排期与周验收联动。
 
 **LabFlow 科研管理系统**（*Research Management System* —— 跨学科通用学术工作流操作系统）：
-- **开箱浅色模式、重名防重与「仅看我的」隔离**：默认采用高对比科学浅色模式（外观设置保留 **Obsidian & Gold** 黑金典雅强调色与其他色卡、支持浅/深色一键切换）；每位同学创建带 **个人密码 / PIN** 的账户，注册自动检测重名并提供一键认领或管理员重名合并；登录后默认进入 **「仅看我的」** 聚焦视角，按需切至 **「组内公开」**。
+- **开箱浅色模式、重名防重与「仅看我的」隔离**：默认采用高对比科学浅色模式（外观设置保留 **Obsidian & Gold** 黑金典雅强调色与其他色卡、支持浅/深色一键切换）；每位同学创建带 **个人密码 / PIN** 的账户，注册自动检测重名并提供一键切换登录或管理员重名合并；登录后默认进入 **「仅看我的」** 聚焦视角，按需切至 **「组内公开」**。
 - **三大类别 + 动态外链 + 期刊网址批量导入**：明确区分 **学术论文 (`PAPER`)**、**纵向科研项目 (`VERTICAL_PROJECT`)** 与 **横向合作项目 (`HORIZONTAL_PROJECT`)**；每个任务和课题支持**自由增删自定义外链标签**（如 Overleaf、GitHub、Dataset、Zotero、Lab Notebook、Pre-registration、Qualtrics、IRB Protocol 等），并在设置中支持**粘贴一批期刊/会议网址一键去重入库**，卡片徽章点击直达官网。
-- **成果转化排期 (`Outreach & Workshops`) + 共享设备与算力**：在「项目与成果」页内置可自由配置的转化与外联出口排期表（如研讨会/工作坊、产业/临床合作、政策简报、开源/专利发布），并与看板筛选联动；顶部共享资源条同时支持科研仪器、调研数据库、共享研讨室及 GPU/计算服务器预约。
+- **成果转化排期 (`Outreach & Workshops`) + 共享设备与算力**：在「项目与成果」页内置可自由配置的转化与外联出口排期表（如研讨会/工作坊、产业/临床合作、政策简报、开源/专利发布），并与看板筛选联动；顶部共享资源条同时支持科研仪器、调研数据库、共享研讨室及 GPU/计算服务器预约。认领/释放会写入**追加式资源事件账本**（Resource modal 可查看），只有实验室管理员可追加 `ADJUST` 事件。另有链接优先的**文献库**（设置 → 文献：DOI/venue/tags/笔记 + 项目关联），以及 `Ctrl/Cmd+K` 命令面板（跨视图/任务/项目/成员/文献搜索）。
+- **项目快照 + BibTeX/DOI + 保存视图**：投稿/答辩/学期结束时可在项目编辑弹窗**冻结快照**（project+tasks+members + SHA-256，`?verify=1` 可重算）；文献库支持 BibTeX 导入与 Crossref DOI 抓取；顶栏书签菜单保存当前视图+范围+筛选到本浏览器。
 - **严格 1 对 1 沟通与成员负荷气泡**：进度对接、导师审阅、卡点求助均只向**选定的单人**发出（默认隐私，单条可设为组内公开）；成员管理与无 PPT 组会视图实时展示每位成员的活跃课题、任务、卡点与待审工作负载气泡。
 - **六大视图与全套科研工具链**：整合 **任务看板｜本周待办｜1对1沟通｜时间轴甘特｜项目分类总览（含跨学期脉络图与转化排期）｜组会汇报**，以及防挤压响应式顶栏、五级科研权限、执行清单模板库、任务树状逻辑图、AI 冷启动导入、12+12 中英混排字体体系与内置「功能一览」。
 
@@ -65,7 +66,7 @@ Academic research is fundamentally governed by publication deadlines (DDLs), col
 ## 🚀 核心功能详解 (Core Features Breakdown)
 
 ### 1. 🔐 个人 PIN 账户、自定义初始视图与「仅看我的」隔离
-- **学生自助创建账户 + 个人 PIN 保护 (`AccountGate`)**：首次进入系统即可创建个人账户并设置 **至少 4 位的个人密码 / PIN**；切换或登录「已有账户」时，「选择你的账户」下拉列表**仅展示纯净用户名**（预置账户首次认领也会引导绑定 PIN，PI 账号仍通过管理员主密码验证）。
+- **学生自助创建账户 + 个人 PIN 保护 (`AccountGate`)**：首次进入系统即可创建个人账户并设置 **至少 4 位的个人密码 / PIN**；切换或登录「已有账户」时，「选择你的账户」下拉列表**仅展示纯净用户名**。预置/管理员创建但未设 PIN 的账户**不再允许自助认领**，需管理员在「设置 → 成员管理」中设置初始 PIN；旧 SHA-256 PIN 自动升级，明文 PIN 不再接受；PI 账号仍通过管理员主密码验证。
 - **自定义保留的初始视图 (`ViewCustomizerModal`)**：注册时或登录后随时可选择自己常驻顶栏的视图及默认落地页——学生默认聚焦 **「任务看板｜本周待办｜1对1沟通」** 3 项，其余视图统一收拢在 **「更多视图」** 菜单中，保持界面清爽。
 - **「仅看我的」↔「组内公开」范围切换**：登录后默认进入 **「仅看我的」 (`MINE`)**，只展示本人负责/参与的任务与项目及自己的 1 对 1 沟通；点击顶栏 **「组内公开」 (`PUBLIC_LAB`)** 可按需查看组内公开动态与成员任务。
 
@@ -120,7 +121,7 @@ Academic research is fundamentally governed by publication deadlines (DDLs), col
 ---
 
 ### 7. 五级科研权限体系、学生系统管理员与自定义头像资料
-完全免除配置外部邮箱验证码的繁琐门槛，通过**管理员主密码（默认: `admin888`）**兼顾即开即用与团队防误改：
+完全免除配置外部邮箱验证码的繁琐门槛，通过**管理员主密码（开发环境回退: `admin888`；生产必须配置 `LABFLOW_DEFAULT_ADMIN_PASSWORD` 与 `LABFLOW_SESSION_SECRET`）**兼顾即开即用与团队防误改；成员 PIN 使用 scrypt 在服务端校验，登录写入 HttpOnly 成员会话，响应不再返回 PIN 哈希；旧 SHA-256 PIN 首次登录自动升级，明文 PIN 不再接受；管理员可在「成员」设置中设置/重置成员 PIN：
 - **导师 / 实验室最高管理员 (`ADMIN_PI`)**：全权掌控，解锁后可委任或撤销学生的「系统管理员」身份、配置管理员密码、查阅绝密卡片、切换全局非锁互验模式、执行全库重置/初始化；
 - **系统管理员（学生委任, `SYS_ADMIN`)**：权限仅次于导师、高于所有普通学生与骨干！可协助导师分担人员纳新、日常权限调配、算力设施统筹、阶段与目标会议管理及非破坏性文档导入，方便与同学高效沟通；
 - **课题负责人 / 骨干 (`PROJECT_LEAD`)**：管理自己负责/参与课题下的任务流转与成果归档；
@@ -323,6 +324,22 @@ LabFlow 深度集成了 Progressive Web App (PWA) 协议：
 
 ---
 
+## 🧭 Agent / 新维护者导航
+
+本仓库为 AI coding agent 和新维护者准备了一份可查询的架构地图：
+
+- [`docs/ARCHITECTURE_MAP.md`](docs/ARCHITECTURE_MAP.md)：数据流、领域模型、文件地图、改动配方、已知陷阱。
+- [`docs/LINT_POLICY.md`](docs/LINT_POLICY.md)：策略 lint 规则、例外与红队绕过案例。
+- [`docs/P1_P2_STATUS.md`](docs/P1_P2_STATUS.md)：功能状态、剩余 P1/P2 与结构性约束。
+- [`docs/GRAPHIFY_AGENT_GUIDE.md`](docs/GRAPHIFY_AGENT_GUIDE.md)：如何用 graphify 查询生成的代码图谱。
+- [`docs/COMPETITIVE_LANDSCAPE.md`](docs/COMPETITIVE_LANDSCAPE.md)：与学术 PM、ELN/LIMS、agent 代码上下文工具的对比与可偷师清单。
+- [`scripts/refresh-agent-map.ps1`](scripts/refresh-agent-map.ps1)：重建 `graphify-out/`（纯 AST，无需 API key）。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
+graphify query "workspace sync"
+```
+
 ## 🏛️ 技术栈 (Technology Stack)
 
 - **核心框架**: [Next.js 14](https://nextjs.org/) (React 18, App Router)
@@ -338,4 +355,4 @@ LabFlow 深度集成了 Progressive Web App (PWA) 协议：
 
 ## 📄 开源许可证 (License)
 
-本项目采用 [MIT License](LICENSE) 开源许可证。欢迎全球高校科研人员、导师、博士生与实验室管理员免费使用、二次开发与定制推广！
+本项目采用 [AGPL-3.0 License](LICENSE) 开源许可证。欢迎全球高校科研人员、导师、博士生与实验室管理员免费使用、二次开发与定制推广！

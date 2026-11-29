@@ -36,7 +36,9 @@ Inside **Tasks**, move cards across six stages (all stage names can be edited in
 5. **Submitted & R&R** (`REVISION`)
 6. **Accepted & Archived** (`ACCEPTED`)
 
-Every task and project supports **dynamic customizable Resource Links** (Overleaf, GitHub, Dataset, Zotero, Lab Notebook, Pre-registration, Qualtrics, IRB Protocol, HuggingFace, Slides, or custom labels) and a top **Shared Resources & Equipment** strip to reserve shared microscopes, compute servers, analytics enclaves, and seminar rooms.
+Every task and project supports **dynamic customizable Resource Links** (Overleaf, GitHub, Dataset, Zotero, Lab Notebook, Pre-registration, Qualtrics, IRB Protocol, HuggingFace, Slides, or custom labels) and a top **Shared Resources & Equipment** strip to reserve shared microscopes, compute servers, analytics enclaves, and seminar rooms. Claim/release actions append to an **append-only resource movement ledger** (visible in the Resource modal); only lab managers can append `ADJUST` events. A link-first **Literature Library** (Settings → Literature) stores DOI/venue/tags/notes and links papers to projects; `Ctrl/Cmd+K` opens a command palette across views, tasks, projects, members, and literature.
+
+At submission/defense/semester end, **freeze a project snapshot** (project + tasks + members + SHA-256) from the project editor; `GET /api/projects/:id/snapshot?verify=1` re-verifies the hash. The Literature tab also imports BibTeX and fetches DOI metadata from Crossref. The Header bookmark menu saves the current view + scope + filters in this browser.
 
 You can switch between three layouts:
 - **Columns:** Drag cards from one stage column to the next, or use the `←` and `→` arrows on each card.
@@ -57,7 +59,7 @@ When a project moves from a Spring student to a Fall student, LabFlow keeps the 
 - List what you plan to finish this week, link items to a project checklist, and write what "done" looks like.
 - Advisors (or peers, if turned on) can leave a note and mark each item **Accepted** or **Needs Revision**.
 - Advisors and leads can also assign weekly to-dos to several students at once in `Lab Public` mode.
-- **Duplicate-name guard & workload bubbles:** Self-registration detects matching existing names so students can claim their account instead of creating duplicates; admins can merge historical duplicate profiles, and member/standup views show live active project, task, blocker, and pending-review counts.
+- **Duplicate-name guard & workload bubbles:** Self-registration detects matching existing names so students can switch to the existing profile instead of creating duplicates; admins can merge historical duplicate profiles, and member/standup views show live active project, task, blocker, and pending-review counts.
 
 ### 5. Private 1-on-1 requests (`Requests`)
 - Instead of posting everything in a group chat, send a **1-on-1 request** directly to one person (for example, asking your advisor to review a draft or asking a labmate about a regression model).
@@ -76,7 +78,8 @@ All notifications can be turned on or off depending on what your lab uses:
 - **Weekly & 48-hour email summary:** Call `/api/notifications/digest` on a schedule (via cron, GitHub Actions, or Vercel Cron) to email advisors and leads a summary before lab meetings or 48 hours before deadlines (using Resend or standard SMTP / Gmail via `nodemailer`).
 
 ### 8. Lab roles & permissions
-No email verification server is needed to get started. Admins unlock extra settings with an admin password (default: `admin888`, which you can change):
+No external email service is needed to get started. Admins unlock extra settings with an admin password (development fallback: `admin888`; production requires `LABFLOW_DEFAULT_ADMIN_PASSWORD` and `LABFLOW_SESSION_SECRET`):
+- **Member PINs:** scrypt-hashed and verified server-side; login sets an HttpOnly `labflow_member_session` cookie. New members self-register with their own PIN. Pre-seeded/admin-created accounts without a PIN are **not self-claimable**: an admin sets the initial PIN in Settings → Members (or `POST /api/auth/member/reset`), then the member signs in. `ADMIN_PI` accounts must use the admin password. Legacy SHA-256 PINs upgrade on first successful login; plaintext PINs are rejected.
 - **Advisor / PI (`ADMIN_PI`):** Full access to all settings, member roles/merges, admin password, and data backups/resets.
 - **Lab Manager / SysAdmin (`SYS_ADMIN`):** Student coordinator role that helps add members, manage venues/outreach tracks/stages/shared resources, and run data imports.
 - **Project Lead (`PROJECT_LEAD`):** Manages tasks across projects they lead.
@@ -135,8 +138,9 @@ cp .env.example .env
 | :--- | :--- |
 | `DATABASE_URL` | PostgreSQL connection string. Leave blank to save to `.data/labflow-state.json`. |
 | `LABFLOW_DATA_DIR` | Custom folder path for local JSON storage (default: `./.data`). |
-| `LABFLOW_DEFAULT_ADMIN_PASSWORD` | Starting PI admin password (default: `admin888`). |
-| `LABFLOW_SESSION_SECRET` | Secret string used to sign admin session cookies. |
+| `LABFLOW_DEFAULT_ADMIN_PASSWORD` | Starting PI admin password. Required in production; dev fallback `admin888`. |
+| `LABFLOW_SESSION_SECRET` | Secret used to sign admin/member session cookies. Required in production: 64 random hex chars (32 bytes). |
+| `LABFLOW_TRUST_PROXY` | Set to `1` only behind a trusted reverse proxy so `X-Forwarded-For` is honored for rate limits. |
 | `TEAMS_WEBHOOK_URL` | Microsoft Teams Incoming Webhook URL (can also be pasted in Settings UI). |
 | `SLACK_WEBHOOK_URL` | Slack Incoming Webhook URL. |
 | `LABFLOW_APP_URL` | Website link included inside notification cards (for example, `http://localhost:3000`). |
@@ -145,9 +149,10 @@ cp .env.example .env
 
 ### Scheduled email digest endpoints
 
-Preview what the email digest would send without actually sending emails:
+Preview what the email digest would send without actually sending emails (requires an authenticated member/admin session):
 ```bash
-curl "http://localhost:3000/api/notifications/digest?preview=1"
+curl -b "labflow_admin_session=YOUR_ADMIN_COOKIE" \
+  "http://localhost:3000/api/notifications/digest?preview=1"
 ```
 
 Trigger sending the digest from a cron job or GitHub Action:
@@ -172,7 +177,7 @@ npm run build       # Build for production
 To update without losing data (do not delete `.data/` or `.env`):
 - **Windows / macOS:** Run `git pull origin main` inside your LabFlow folder, then `npm install` and restart `npm run dev`.
 - **Linux server:** Run `./update.sh`.
-- **Docker:** Use [`docker-compose.ghcr.yml`](docker-compose.ghcr.yml) (built by [`.github/workflows/docker.yml`](.github/workflows/docker.yml)).
+- **Docker:** Use [`docker-compose.ghcr.yml`](docker-compose.ghcr.yml) (built by [`.github/workflows/docker.yml`](.github/workflows/docker.yml)). Compose now requires `POSTGRES_PASSWORD`, `LABFLOW_SESSION_SECRET`, and `LABFLOW_DEFAULT_ADMIN_PASSWORD`; export them before `docker compose up`.
 - **Push from Windows to Ubuntu:** Run [`deploy-ubuntu.ps1`](deploy-ubuntu.ps1).
 
 ---
@@ -244,6 +249,22 @@ Valid `stage` values:
 
 ---
 
+## Agent navigation & architecture map
+
+This repo ships a curated map for AI coding agents (and new maintainers):
+
+- [`docs/ARCHITECTURE_MAP.md`](docs/ARCHITECTURE_MAP.md) — data flow, domain model, file map, change recipes, known traps.
+- [`docs/LINT_POLICY.md`](docs/LINT_POLICY.md) — policy lint rules, exceptions, and red-team bypass cases.
+- [`docs/P1_P2_STATUS.md`](docs/P1_P2_STATUS.md) — feature status, remaining P1/P2 work, structural limits.
+- [`docs/GRAPHIFY_AGENT_GUIDE.md`](docs/GRAPHIFY_AGENT_GUIDE.md) — how to query the generated code graph.
+- [`docs/COMPETITIVE_LANDSCAPE.md`](docs/COMPETITIVE_LANDSCAPE.md) — comparison with academic PM, ELN/LIMS, and agent-context tools.
+- [`scripts/refresh-agent-map.ps1`](scripts/refresh-agent-map.ps1) — rebuild `graphify-out/` (code-only AST, no API key).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
+graphify query "workspace sync"
+```
+
 ## Tech stack
 
 - [Next.js 14](https://nextjs.org/) (App Router, React 18) & [TypeScript](https://www.typescriptlang.org/)
@@ -255,4 +276,4 @@ Valid `stage` values:
 
 ## License
 
-[MIT](LICENSE)
+[AGPL-3.0](LICENSE)
