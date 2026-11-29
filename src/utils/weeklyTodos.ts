@@ -6,6 +6,7 @@ import {
   TaskItem,
   WeeklyTodoItem,
 } from '@/types';
+import { ACCESS_ROLE_RANK } from '@/utils/rbac';
 
 /**
  * Returns a Date aligned to Monday 00:00:00 local time for the week containing `dateInput`.
@@ -86,6 +87,7 @@ export interface AcceptancePermissionInput {
   task?: TaskItem;
   currentUserId: string;
   currentAccessRole: AccessRole;
+  targetAccessRole?: AccessRole;
   effectiveIsAdmin: boolean;
   isAdminUnlocked: boolean;
   allowPeerAcceptance?: boolean;
@@ -97,15 +99,29 @@ export interface AcceptancePermissionInput {
  * all members can verify and accept each other's weekly items.
  */
 export function canAcceptWeeklyTodo({
+  todo,
   project,
   task,
   currentUserId,
   currentAccessRole,
+  targetAccessRole,
   effectiveIsAdmin,
   isAdminUnlocked,
   allowPeerAcceptance,
 }: AcceptancePermissionInput): boolean {
-  if (effectiveIsAdmin || isAdminUnlocked || allowPeerAcceptance) {
+  if (todo.memberId === currentUserId) {
+    return effectiveIsAdmin;
+  }
+  if (effectiveIsAdmin || isAdminUnlocked) {
+    return true;
+  }
+  if (targetAccessRole) {
+    const targetRank = ACCESS_ROLE_RANK[targetAccessRole] || 0;
+    const actorRank = ACCESS_ROLE_RANK[currentAccessRole] || 0;
+    if (targetRank >= ACCESS_ROLE_RANK.SYS_ADMIN) return false;
+    if (currentAccessRole === 'PROJECT_LEAD' && targetRank >= actorRank) return false;
+  }
+  if (allowPeerAcceptance) {
     return true;
   }
   if (currentAccessRole === 'AUDITOR_GUEST') {
@@ -117,7 +133,7 @@ export function canAcceptWeeklyTodo({
   if (project && (project.leadAuthorId === currentUserId || project.piId === currentUserId)) {
     return true;
   }
-  if (task && task.pi?.id === currentUserId) {
+  if (task && (task.pi?.id === currentUserId || task.leadAuthor?.id === currentUserId)) {
     return true;
   }
   return false;
@@ -129,7 +145,6 @@ export function canAcceptWeeklyTodo({
 export function canAssignWeeklyTodos(role: AccessRole, isAdminUnlocked: boolean): boolean {
   return (
     isAdminUnlocked ||
-    role === 'ADMIN_PI' ||
     role === 'SYS_ADMIN' ||
     role === 'PROJECT_LEAD'
   );

@@ -163,6 +163,42 @@ describe('Weekly To-Do List, Two-Way Checklist Sync & Peer Acceptance Mode', () 
         todo: sampleTodo,
         currentUserId: LAB_MEMBERS[3]?.id || 'member-other',
         currentAccessRole: 'SYS_ADMIN',
+        targetAccessRole: 'PROJECT_LEAD',
+        effectiveIsAdmin: false,
+        isAdminUnlocked: false,
+        allowPeerAcceptance: false,
+      })
+    ).toBe(true);
+
+    // A Project Lead cannot verify a PI/SYS_ADMIN/peer-lead todo
+    expect(
+      canAcceptWeeklyTodo({
+        todo: sampleTodo,
+        currentUserId: LAB_MEMBERS[3]?.id || 'member-other',
+        currentAccessRole: 'PROJECT_LEAD',
+        targetAccessRole: 'ADMIN_PI',
+        effectiveIsAdmin: false,
+        isAdminUnlocked: false,
+        allowPeerAcceptance: true,
+      })
+    ).toBe(false);
+    expect(
+      canAcceptWeeklyTodo({
+        todo: sampleTodo,
+        currentUserId: LAB_MEMBERS[3]?.id || 'member-other',
+        currentAccessRole: 'PROJECT_LEAD',
+        targetAccessRole: 'PROJECT_LEAD',
+        effectiveIsAdmin: false,
+        isAdminUnlocked: false,
+        allowPeerAcceptance: true,
+      })
+    ).toBe(false);
+    expect(
+      canAcceptWeeklyTodo({
+        todo: sampleTodo,
+        currentUserId: LAB_MEMBERS[3]?.id || 'member-other',
+        currentAccessRole: 'PROJECT_LEAD',
+        targetAccessRole: 'STUDENT_RA',
         effectiveIsAdmin: false,
         isAdminUnlocked: false,
         allowPeerAcceptance: false,
@@ -229,7 +265,8 @@ describe('Weekly To-Do List, Two-Way Checklist Sync & Peer Acceptance Mode', () 
     expect(cleaned[0].acceptanceStatus).toBe('SUBMITTED');
     expect(cleaned[0].assignedById).toBe('pi-1');
 
-    expect(canAssignWeeklyTodos('ADMIN_PI', false)).toBe(true);
+    expect(canAssignWeeklyTodos('ADMIN_PI', false)).toBe(false);
+    expect(canAssignWeeklyTodos('ADMIN_PI', true)).toBe(true);
     expect(canAssignWeeklyTodos('SYS_ADMIN', false)).toBe(true);
     expect(canAssignWeeklyTodos('PROJECT_LEAD', false)).toBe(true);
     expect(canAssignWeeklyTodos('STUDENT_RA', false)).toBe(false);

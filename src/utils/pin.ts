@@ -94,48 +94,15 @@ export function sha256Hex(input: string): string {
     .join('');
 }
 
-function generateSalt(): string {
-  if (typeof globalThis.crypto?.getRandomValues === 'function') {
-    const buf = new Uint8Array(8);
-    globalThis.crypto.getRandomValues(buf);
-    return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
-}
-
 /**
- * Hashes a student's personal PIN/password using salted SHA-256.
+ * Verifies a candidate PIN against either a hashed (`scrypt$...` / legacy
+ * `sha256$...`) or legacy plain-text stored PIN.
+ *
+ * Kept in the server-only `@/lib/pinHash` module; this client-safe file only
+ * exposes the display helper below.
  */
-export function hashMemberPin(pin: string): string {
-  const clean = pin.trim();
-  const salt = generateSalt();
-  const digest = sha256Hex(`${salt}:${clean}`);
-  return `sha256$${salt}$${digest}`;
-}
-
-/**
- * Verifies a candidate PIN against either a hashed (`sha256$salt$digest`)
- * or legacy plain-text stored PIN.
- */
-export function verifyMemberPin(candidatePin: string, storedPin?: string): boolean {
-  const clean = candidatePin.trim();
-  if (!storedPin || !clean) return false;
-  if (storedPin.startsWith('sha256$')) {
-    const parts = storedPin.split('$');
-    if (parts.length !== 3) return false;
-    const [, salt, expected] = parts;
-    if (!salt || !expected) return false;
-    const actual = sha256Hex(`${salt}:${clean}`);
-    if (actual.length !== expected.length) return false;
-    let diff = 0;
-    for (let i = 0; i < actual.length; i += 1) {
-      diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
-    }
-    return diff === 0;
-  }
-  return clean === storedPin.trim();
-}
-
-export function hasMemberPin(member?: Pick<LabMember, 'pin'>): boolean {
-  return Boolean(member?.pin && member.pin.trim().length > 0);
+export function hasMemberPin(member?: Pick<LabMember, 'pin' | 'hasPin'>): boolean {
+  return Boolean(
+    (member?.pin && member.pin.trim().length > 0) || member?.hasPin
+  );
 }

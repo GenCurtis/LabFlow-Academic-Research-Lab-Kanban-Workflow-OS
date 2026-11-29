@@ -14,6 +14,7 @@ import {
   changeAdminPassword,
   getPublicWorkspaceState,
   isAdminSessionValid,
+  revokeAdminSessions,
   saveWorkspaceData,
 } from '@/lib/store';
 
@@ -67,6 +68,11 @@ describe('Crypto Auth & Local-File Workspace Store', () => {
     // Expired token
     const expired = signAdminToken(secret, Date.now() - 1_000);
     expect(verifyAdminToken(expired, secret)).toBe(false);
+
+    // Session-generation mismatch (admin logout)
+    const versioned = signAdminToken(secret, Date.now() + 60_000, 3);
+    expect(verifyAdminToken(versioned, secret, 3)).toBe(true);
+    expect(verifyAdminToken(versioned, secret, 2)).toBe(false);
   });
 
   it('persists workspace updates atomically with optimistic revision checking', async () => {
@@ -117,5 +123,18 @@ describe('Crypto Auth & Local-File Workspace Store', () => {
     const newLogin = await authenticateAdminPassword('newpass-2026');
     expect(newLogin.valid).toBe(true);
     expect(await isAdminSessionValid(newLogin.token)).toBe(true);
+  });
+
+  it('revokes every admin token on logout while keeping the password valid', async () => {
+    const login = await authenticateAdminPassword('newpass-2026');
+    expect(login.valid).toBe(true);
+    expect(await isAdminSessionValid(login.token)).toBe(true);
+
+    await revokeAdminSessions();
+    expect(await isAdminSessionValid(login.token)).toBe(false);
+
+    const next = await authenticateAdminPassword('newpass-2026');
+    expect(next.valid).toBe(true);
+    expect(await isAdminSessionValid(next.token)).toBe(true);
   });
 });

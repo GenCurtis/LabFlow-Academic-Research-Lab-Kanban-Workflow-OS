@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   sha256Hex,
-  hashMemberPin,
-  verifyMemberPin,
   hasMemberPin,
 } from '@/utils/pin';
+import {
+  hashMemberPin,
+  needsPinRehash,
+  verifyMemberPin,
+} from '@/lib/pinHash';
 import {
   WORK_CATEGORIES,
   WORK_CATEGORY_META,
@@ -47,19 +50,25 @@ describe('Personal PIN hashing & verification (HTTP LAN safe)', () => {
     );
   });
 
-  it('hashes PIN with random salt and verifies matching vs wrong PIN', () => {
+  it('hashes PIN with scrypt, random salt, and verifies matching vs wrong PIN', () => {
     const h1 = hashMemberPin('2026');
     const h2 = hashMemberPin('2026');
-    expect(h1.startsWith('sha256$')).toBe(true);
+    expect(h1.startsWith('scrypt$')).toBe(true);
     expect(h1).not.toBe(h2);
+    expect(needsPinRehash(h1)).toBe(false);
     expect(verifyMemberPin('2026', h1)).toBe(true);
     expect(verifyMemberPin(' 2026 ', h1)).toBe(true);
     expect(verifyMemberPin('9999', h1)).toBe(false);
     expect(verifyMemberPin('', h1)).toBe(false);
   });
 
-  it('supports legacy plaintext PIN verification and detects unset PIN', () => {
-    expect(verifyMemberPin('1234', '1234')).toBe(true);
+  it('supports legacy SHA-256 PIN verification and rejects plaintext', () => {
+    const legacySalt = 'legacy-salt';
+    const legacyHash = `sha256$${legacySalt}$${sha256Hex(`${legacySalt}:2026`)}`;
+    expect(needsPinRehash(legacyHash)).toBe(true);
+    expect(verifyMemberPin('2026', legacyHash)).toBe(true);
+    expect(verifyMemberPin('9999', legacyHash)).toBe(false);
+    expect(verifyMemberPin('1234', '1234')).toBe(false);
     expect(verifyMemberPin('0000', '1234')).toBe(false);
     expect(hasMemberPin({ pin: 'sha256$a$b' })).toBe(true);
     expect(hasMemberPin({ pin: '   ' })).toBe(false);

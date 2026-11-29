@@ -4,7 +4,13 @@ import path from 'path';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GET, PUT } from '@/app/api/labflow/route';
-import { classifyStoreError } from '@/lib/store';
+import {
+  authenticateAdminPassword,
+  authenticateMemberPin,
+  classifyStoreError,
+  getDefaultWorkspaceData,
+  resetMemberPinAsAdmin,
+} from '@/lib/store';
 
 describe('/api/labflow Route Persistence & Error Classification', () => {
   let tempDir = '';
@@ -34,7 +40,12 @@ describe('/api/labflow Route Persistence & Error Classification', () => {
   });
 
   it('persists PUT workspace updates to disk and returns them on subsequent GET', async () => {
-    const getInitialReq = new NextRequest('http://localhost:3000/api/labflow', { method: 'GET' });
+    const adminAuth = await authenticateAdminPassword('admin888');
+    expect(adminAuth.valid).toBe(true);
+    const getInitialReq = new NextRequest('http://localhost:3000/api/labflow', {
+      method: 'GET',
+      headers: { Cookie: `labflow_admin_session=${adminAuth.token}` },
+    });
     const initialRes = await GET(getInitialReq);
     expect(initialRes.status).toBe(200);
     const initialPayload = (await initialRes.json()) as {
@@ -54,7 +65,10 @@ describe('/api/labflow Route Persistence & Error Classification', () => {
 
     const putReq = new NextRequest('http://localhost:3000/api/labflow', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `labflow_admin_session=${adminAuth.token}`,
+      },
       body: JSON.stringify({
         data: { ...initialPayload.data, tasks: updatedTasks },
         expectedRevision: initialPayload.revision,
@@ -67,7 +81,9 @@ describe('/api/labflow Route Persistence & Error Classification', () => {
 
     // Subsequent GET must read the saved change back from the server store file
     const getAfterRes = await GET(
-      new NextRequest('http://localhost:3000/api/labflow', { method: 'GET' })
+      new NextRequest('http://localhost:3000/api/labflow', {
+        headers: { Cookie: `labflow_admin_session=${adminAuth.token}` },
+      })
     );
     expect(getAfterRes.status).toBe(200);
     const afterPayload = (await getAfterRes.json()) as {
@@ -78,23 +94,43 @@ describe('/api/labflow Route Persistence & Error Classification', () => {
     expect(afterPayload.data.tasks[0]?.title).toBe('Updated Server-Persisted Task');
   });
 
-  it('returns 409 on stale revision and 403 when requireAdmin lacks valid cookie', async () => {
+  it('returns 409 on stale revision, 401 without auth, and 403 when a member requests admin', async () => {
+    const adminAuth = await authenticateAdminPassword('admin888');
     const stalePutRes = await PUT(
       new NextRequest('http://localhost:3000/api/labflow', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: `labflow_admin_session=${adminAuth.token}`,
+        },
         body: JSON.stringify({
-          data: { tasks: [] },
+          data: getDefaultWorkspaceData(),
           expectedRevision: 1,
         }),
       })
     );
     expect(stalePutRes.status).toBe(409);
 
-    const forbiddenPutRes = await PUT(
+    const unauthenticatedPutRes = await PUT(
       new NextRequest('http://localhost:3000/api/labflow', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { tasks: [] } }),
+      })
+    );
+    expect(unauthenticatedPutRes.status).toBe(401);
+
+    const reset = await resetMemberPinAsAdmin('member-student2', '1234');
+    expect(reset.ok).toBe(true);
+    const memberAuth = await authenticateMemberPin('member-student2', '1234');
+    expect(memberAuth.ok).toBe(true);
+    const forbiddenPutRes = await PUT(
+      new NextRequest('http://localhost:3000/api/labflow', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: `labflow_member_session=${memberAuth.token}`,
+        },
         body: JSON.stringify({
           data: { tasks: [] },
           requireAdmin: true,

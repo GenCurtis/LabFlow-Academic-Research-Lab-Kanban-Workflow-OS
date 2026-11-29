@@ -8,11 +8,13 @@ import {
   buildTeamsAdaptiveCardPayload,
   buildWorkspaceDigestReport,
   DEFAULT_NOTIFICATION_SETTINGS,
+  resolveDigestEmailRecipients,
   sanitizeNotificationSettings,
   validateWebhookUrl,
 } from '@/utils/notificationPayloads';
 import { detectNewPersonalAlerts } from '@/utils/desktopNotifications';
-import { dispatchWorkspaceEvent } from '@/lib/notificationDispatcher';
+import { dispatchWorkspaceEvent, dispatchWorkspaceDigest } from '@/lib/notificationDispatcher';
+import { getDefaultWorkspaceData } from '@/lib/store';
 import { GET as getNotifConfig, PUT as putNotifConfig } from '@/app/api/notifications/config/route';
 import { DEFAULT_STAGES, DEFAULT_VENUES, INITIAL_RESOURCES, LAB_MEMBERS } from '@/data/mockData';
 import { DirectRequest, LabMember, LabWorkspaceData, ProjectItem, TaskItem } from '@/types';
@@ -328,11 +330,97 @@ describe('Notification Dispatcher Mute & Route Authorization', () => {
     expect(privateOutcome.skipped).toBe('private_content_redacted');
   });
 
-  it('requires unlocked admin session to save webhook config and returns masked status', async () => {
+  it('does not treat a legacy role=PI without ADMIN_PI access as a PI digest recipient', () => {
+    const student = LAB_MEMBERS.find((member) => member.id === 'member-student2')!;
+    const legacy = {
+      ...student,
+      role: 'PI' as const,
+      accessRole: 'STUDENT_RA' as const,
+      email: 'legacy-pi@labflow.edu',
+    };
+    const pi = {
+      ...LAB_MEMBERS.find((member) => member.id === 'member-pi')!,
+      email: 'pi@university.edu',
+    };
+    const recipients = resolveDigestEmailRecipients([legacy, pi], ['PI']);
+    expect(recipients.realEmails.map((item) => item.member.id)).toEqual(['member-pi']);
+  });
+
+  it('excludes PUBLIC tasks under restricted projects from a PROJECT_LEAD digest', async () => {
+    const now = new Date('2026-11-29T12:00:00.000Z');
+    const workspace = getDefaultWorkspaceData();
+    const pi = workspace.members.find((member) => member.id === 'member-pi')!;
+    const lead = workspace.members.find((member) => member.id === 'member-student1')!;
+    const hiddenProject = {
+      ...workspace.projects[0],
+      id: 'proj-digest-hidden',
+      title: 'Digest hidden project',
+      visibility: 'PI_ONLY' as const,
+      memberIds: [],
+      leadAuthorId: pi.id,
+      piId: pi.id,
+    };
+    const template = workspace.tasks[0];
+    const deadline = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+    workspace.projects.push(hiddenProject);
+    workspace.tasks.push(
+      {
+        ...template,
+        id: 'task-digest-hidden',
+        projectId: hiddenProject.id,
+        title: 'PUBLIC_TASK_IN_HIDDEN_PROJECT',
+        visibility: 'PUBLIC',
+        deadline,
+        leadAuthor: pi,
+        pi,
+      },
+      {
+        ...template,
+        id: 'task-digest-public',
+        projectId: 'proj-1',
+        title: 'PUBLIC_TASK_IN_PUBLIC_PROJECT',
+        visibility: 'PUBLIC',
+        deadline,
+        leadAuthor: lead,
+        pi,
+      }
+    );
+    workspace.notificationSettings = {
+      ...DEFAULT_NOTIFICATION_SETTINGS,
+      digest: {
+        ...DEFAULT_NOTIFICATION_SETTINGS.digest,
+        recipientRoles: ['PROJECT_LEAD'],
+        emailEnabled: false,
+      },
+    };
+
+    const { report } = await dispatchWorkspaceDigest({
+      workspace,
+      now,
+      secretsOverride: {
+        teamsWebhookUrl: '',
+        teamsSource: 'unset',
+        slackWebhookUrl: '',
+        slackSource: 'unset',
+        resendApiKey: '',
+        smtpHost: '',
+        smtpPort: 0,
+        smtpSecure: false,
+        smtpUser: '',
+        smtpPass: '',
+        mailFrom: '',
+        digestEmailTo: [],
+        appBaseUrl: '',
+        cronSecret: '',
+      },
+    });
+    expect(report.markdownSummary).toContain('PUBLIC_TASK_IN_PUBLIC_PROJECT');
+    expect(report.markdownSummary).not.toContain('PUBLIC_TASK_IN_HIDDEN_PROJECT');
+  });
+
+  it('rejects anonymous config GET and requires unlocked admin for webhook config', async () => {
     const getRes = await getNotifConfig(new NextRequest('http://localhost:3000/api/notifications/config'));
-    expect(getRes.status).toBe(200);
-    const getBody = (await getRes.json()) as { status: { hasTeamsWebhook: boolean } };
-    expect(getBody.status.hasTeamsWebhook).toBe(false);
+    expect(getRes.status).toBe(403);
 
     const lockedPutRes = await putNotifConfig(
       new NextRequest('http://localhost:3000/api/notifications/config', {

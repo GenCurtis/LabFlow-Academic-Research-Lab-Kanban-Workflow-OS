@@ -5,6 +5,13 @@ import {
   getMaskedIntegrationStatus,
   updateIntegrationSecrets,
 } from '@/lib/integrationStore';
+import {
+  checkRateLimit,
+  forbiddenOriginResponse,
+  getClientIp,
+  isSameOriginRequest,
+  rateLimitResponse,
+} from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +22,12 @@ export async function GET(req: NextRequest) {
       getMaskedIntegrationStatus(),
       isAdminSessionValid(token),
     ]);
+    if (!isAdminUnlocked) {
+      return NextResponse.json(
+        { error: 'Admin unlock required to read integration config' },
+        { status: 403 }
+      );
+    }
     return NextResponse.json({ status, isAdminUnlocked });
   } catch (err) {
     console.error('Failed to read notification integration config:', err);
@@ -26,6 +39,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  if (!isSameOriginRequest(req)) return forbiddenOriginResponse();
+  const limit = checkRateLimit(`notif-config:${getClientIp(req)}`, 20, 60_000);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+
   try {
     const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
     const isAdminUnlocked = await isAdminSessionValid(token);

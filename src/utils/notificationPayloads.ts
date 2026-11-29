@@ -391,7 +391,7 @@ export function resolveDigestEmailRecipients(
   for (const member of members) {
     const role = deriveAccessRole(member);
     const matches =
-      (roles.includes('PI') && (role === 'ADMIN_PI' || member.role === 'PI')) ||
+      (roles.includes('PI') && role === 'ADMIN_PI') ||
       (roles.includes('SYS_ADMIN') && role === 'SYS_ADMIN') ||
       (roles.includes('PROJECT_LEAD') && role === 'PROJECT_LEAD');
 

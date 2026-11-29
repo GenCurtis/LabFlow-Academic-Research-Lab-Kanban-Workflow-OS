@@ -7,9 +7,9 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://labflow:labflow_secret@postgres:5432/labflow_db?schema=public
-      - LABFLOW_SESSION_SECRET=${LABFLOW_SESSION_SECRET:-change-this-in-production-labflow-secret}
-      - LABFLOW_DEFAULT_ADMIN_PASSWORD=${LABFLOW_DEFAULT_ADMIN_PASSWORD:-admin888}
+      - DATABASE_URL=postgresql://labflow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong database password}@postgres:5432/labflow_db?schema=public
+      - LABFLOW_SESSION_SECRET=${LABFLOW_SESSION_SECRET:?Set LABFLOW_SESSION_SECRET to a random 64-char hex value}
+      - LABFLOW_DEFAULT_ADMIN_PASSWORD=${LABFLOW_DEFAULT_ADMIN_PASSWORD:?Set LABFLOW_DEFAULT_ADMIN_PASSWORD before first start}
       - NEXT_TELEMETRY_DISABLED=1
     volumes:
       - labflow_data:/app/.data
@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: labflow
-      POSTGRES_PASSWORD: labflow_secret
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong database password}
       POSTGRES_DB: labflow_db
     ports:
       - "127.0.0.1:5432:5432"

@@ -90,8 +90,11 @@ export function canViewTask(
     if (currentAccessRole === 'SYS_ADMIN') return true;
     const isAuthor = task.leadAuthor?.id === currentUserId;
     const project = projects.find((p) => p.id === task.projectId);
-    const isProjLead = project?.leadAuthorId === currentUserId;
-    return isAuthor || isProjLead;
+    const isProjLead = project?.leadAuthorId === currentUserId || project?.piId === currentUserId;
+    const isProjectMember = Boolean(
+      project?.memberIds?.includes(currentUserId)
+    );
+    return isAuthor || isProjLead || isProjectMember;
   }
   if (vis === 'PI_ONLY') {
     return task.leadAuthor?.id === currentUserId || task.pi?.id === currentUserId;
@@ -111,7 +114,11 @@ export function canViewProject(
   if (vis === 'TEAM_ONLY') {
     if (currentAccessRole === 'AUDITOR_GUEST') return false;
     if (currentAccessRole === 'SYS_ADMIN') return true;
-    return project.leadAuthorId === currentUserId;
+    return (
+      project.leadAuthorId === currentUserId ||
+      project.piId === currentUserId ||
+      Boolean(project.memberIds?.includes(currentUserId))
+    );
   }
   if (vis === 'PI_ONLY') {
     return project.leadAuthorId === currentUserId || project.piId === currentUserId;
@@ -127,6 +134,9 @@ export function canEditTask(
   projects: ProjectItem[]
 ): boolean {
   if (effectiveIsAdmin) return true;
+  if (!canViewTask(task, currentUserId, currentAccessRole, effectiveIsAdmin, projects)) {
+    return false;
+  }
   if (currentAccessRole === 'AUDITOR_GUEST') return false;
   if (currentAccessRole === 'SYS_ADMIN') {
     // System Admin can coordinate all lab Public/Team tasks across students,

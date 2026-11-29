@@ -54,6 +54,8 @@ export type SettingsTab =
   | 'stages'
   | 'venues'
   | 'notifications'
+  | 'literature'
+  | 'audit'
   | 'backup';
 
 export type WorkspaceScope = 'MINE' | 'PUBLIC_LAB';
@@ -114,6 +116,10 @@ export interface LabMember {
   avatar: string;
   email: string;
   pin?: string;
+  /** Server-derived hint; never a substitute for the stored hash. */
+  hasPin?: boolean;
+  /** Increment to revoke all previously issued member sessions. */
+  sessionVersion?: number;
   preferredViews?: ViewMode[];
   defaultView?: ViewMode;
 }
@@ -348,11 +354,62 @@ export interface LabResource {
   specs: string;
   status: ResourceStatus;
   currentUser?: string;
+  currentUserId?: string;
   currentJob?: string;
   remainingHours?: number;
   vramUtilPercent?: number;
   updatedAt?: string;
 }
+
+export type ResourceMovementType = 'CLAIM' | 'RELEASE' | 'ADJUST';
+
+export interface ResourceMovement {
+  id: string;
+  resourceId: string;
+  type: ResourceMovementType;
+  actorId: string;
+  actorName: string;
+  job?: string;
+  hoursDelta?: number;
+  note?: string;
+  at: string;
+}
+
+export interface LiteratureItem {
+  id: string;
+  title: string;
+  authors: string;
+  year?: number;
+  venue?: string;
+  doi?: string;
+  url?: string;
+  tags: string[];
+  notes?: string;
+  projectId?: string;
+  taskId?: string;
+  addedById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectSnapshotPayload {
+  project: ProjectItem;
+  tasks: TaskItem[];
+  members: LabMember[];
+}
+
+export interface ProjectSnapshot {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  createdAt: string;
+  createdById: string;
+  createdByName: string;
+  revision: number;
+  hash: string;
+  payload: ProjectSnapshotPayload;
+}
+
 
 export interface MilestoneTemplate {
   nameEn: string;
@@ -429,10 +486,50 @@ export interface LabWorkspaceData {
   members: LabMember[];
   venues: VenuePreset[];
   resources: LabResource[];
+  resourceMovements?: ResourceMovement[];
+  literatureItems?: LiteratureItem[];
   weeklyTodos?: WeeklyTodoItem[];
   directRequests?: DirectRequest[];
   allowPeerAcceptance?: boolean;
   outreachTracks?: string[];
   checklistTemplates?: ChecklistAcceptanceTemplate[];
   notificationSettings?: NotificationSettings;
+}
+
+export type AuditEntityType =
+  | 'task'
+  | 'project'
+  | 'member'
+  | 'stage'
+  | 'venue'
+  | 'resource'
+  | 'resourceMovement'
+  | 'literatureItem'
+  | 'weeklyTodo'
+  | 'directRequest'
+  | 'checklistTemplate'
+  | 'workspace';
+
+export type AuditAction =
+  | 'WORKSPACE_UPDATE'
+  | 'MEMBER_LOGIN'
+  | 'MEMBER_PIN_SET'
+  | 'MEMBER_PIN_CHANGE'
+  | 'MEMBER_PIN_RESET'
+  | 'MEMBER_LOGOUT'
+  | 'ADMIN_UNLOCK'
+  | 'ADMIN_LOGOUT'
+  | 'ADMIN_PASSWORD_CHANGE'
+  | 'PROJECT_SNAPSHOT';
+
+export interface AuditEvent {
+  id: string;
+  at: string;
+  actorId: string;
+  actorName: string;
+  action: AuditAction;
+  entityType: AuditEntityType;
+  entityIds: string[];
+  summary: string;
+  revision: number;
 }

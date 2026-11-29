@@ -4,7 +4,10 @@ import { ADMIN_COOKIE_NAME } from '@/lib/auth';
 import { getResolvedIntegrationSecrets } from '@/lib/integrationStore';
 import { dispatchWorkspaceDigest } from '@/lib/notificationDispatcher';
 import { getPublicWorkspaceState, isAdminSessionValid } from '@/lib/store';
+import { getRequestActor } from '@/lib/session';
+import { filterWorkspaceForViewer, type Viewer } from '@/lib/workspaceAccess';
 import { buildWorkspaceDigestReport } from '@/utils/notificationPayloads';
+import { isSameOriginRequest } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +30,9 @@ async function authorizeDigestTrigger(req: NextRequest): Promise<{
 
   const isAdmin = await isAdminSessionValid(tokenCookie);
   if (isAdmin) {
+    if (!isSameOriginRequest(req)) {
+      return { authorized: false, reason: 'Cross-origin digest trigger rejected' };
+    }
     return { authorized: true };
   }
 
@@ -57,16 +63,32 @@ async function authorizeDigestTrigger(req: NextRequest): Promise<{
 export async function GET(req: NextRequest) {
   try {
     const previewOnly = req.nextUrl.searchParams.get('preview') === '1';
+    const actor = await getRequestActor(req);
+    const viewer: Viewer | null = actor.member
+      ? {
+          id: actor.member.id,
+          accessRole: actor.member.accessRole || 'STUDENT_RA',
+          isAdmin: actor.isAdmin,
+        }
+      : actor.isAdmin
+      ? { id: 'admin', accessRole: 'ADMIN_PI', isAdmin: true }
+      : null;
     const [{ data: workspace }, secrets] = await Promise.all([
       getPublicWorkspaceState(),
       getResolvedIntegrationSecrets(),
     ]);
 
     if (previewOnly) {
-      const report = buildWorkspaceDigestReport(workspace, {
-        appUrl: secrets.appBaseUrl || req.nextUrl.origin,
-        extraRecipients: secrets.digestEmailTo,
-      });
+      if (!viewer) {
+        return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+      }
+      const report = buildWorkspaceDigestReport(
+        filterWorkspaceForViewer(workspace, viewer),
+        {
+          appUrl: secrets.appBaseUrl || req.nextUrl.origin,
+          extraRecipients: actor.isAdmin ? secrets.digestEmailTo : [],
+        }
+      );
       return NextResponse.json({ previewOnly: true, report });
     }
 
@@ -91,16 +113,32 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json().catch(() => ({}))) as { previewOnly?: boolean };
+    const actor = await getRequestActor(req);
+    const viewer: Viewer | null = actor.member
+      ? {
+          id: actor.member.id,
+          accessRole: actor.member.accessRole || 'STUDENT_RA',
+          isAdmin: actor.isAdmin,
+        }
+      : actor.isAdmin
+      ? { id: 'admin', accessRole: 'ADMIN_PI', isAdmin: true }
+      : null;
     const [{ data: workspace }, secrets] = await Promise.all([
       getPublicWorkspaceState(),
       getResolvedIntegrationSecrets(),
     ]);
 
     if (body?.previewOnly) {
-      const report = buildWorkspaceDigestReport(workspace, {
-        appUrl: secrets.appBaseUrl || req.nextUrl.origin,
-        extraRecipients: secrets.digestEmailTo,
-      });
+      if (!viewer) {
+        return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+      }
+      const report = buildWorkspaceDigestReport(
+        filterWorkspaceForViewer(workspace, viewer),
+        {
+          appUrl: secrets.appBaseUrl || req.nextUrl.origin,
+          extraRecipients: actor.isAdmin ? secrets.digestEmailTo : [],
+        }
+      );
       return NextResponse.json({ previewOnly: true, report });
     }
 

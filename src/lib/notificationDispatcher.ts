@@ -280,8 +280,29 @@ export async function dispatchWorkspaceDigest(params: {
   const settings = sanitizeNotificationSettings(workspace.notificationSettings);
   const secrets = params.secretsOverride || (await getResolvedIntegrationSecrets());
   const appUrl = params.appUrlOverride || secrets.appBaseUrl || undefined;
+  const digestWorkspace = settings.digest.recipientRoles.includes('PROJECT_LEAD')
+    ? (() => {
+        // A lab-wide email to project leads must not expose other projects'
+        // TEAM_ONLY/PI_ONLY titles or PUBLIC tasks nested under restricted projects.
+        const publicProjects = workspace.projects.filter(
+          (project) => (project.visibility || 'PUBLIC') === 'PUBLIC'
+        );
+        const publicProjectIds = new Set(publicProjects.map((project) => project.id));
+        return {
+          ...workspace,
+          tasks: workspace.tasks.filter(
+            (task) =>
+              (task.visibility || 'PUBLIC') === 'PUBLIC' &&
+              (!task.projectId ||
+                task.projectId === 'proj-general' ||
+                publicProjectIds.has(task.projectId))
+          ),
+          projects: publicProjects,
+        };
+      })()
+    : workspace;
 
-  const report = buildWorkspaceDigestReport(workspace, {
+  const report = buildWorkspaceDigestReport(digestWorkspace, {
     now: params.now,
     appUrl,
     extraRecipients: secrets.digestEmailTo,
