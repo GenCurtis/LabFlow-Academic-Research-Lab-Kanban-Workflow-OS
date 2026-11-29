@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useLabFlow } from '@/context/LabFlowContext';
 import { ViewMode } from '@/types';
 import { MemberAvatar } from '@/components/MemberAvatar';
+import { SavedViewsMenu } from '@/components/SavedViewsMenu';
 import {
   Flame,
   Zap,
@@ -763,6 +764,19 @@ export const Header: React.FC = () => {
                 </button>
               )}
             </div>
+
+            {/* Saved views */}
+            <SavedViewsMenu />
+
+            {/* Command palette */}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('labflow:command-palette'))}
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shadow-sm"
+              title="Command palette (Ctrl/Cmd+K)"
+            >
+              <Search className="w-4 h-4" />
+            </button>
 
             {/* Unified Settings Center Button */}
             <button

@@ -29,6 +29,7 @@ import { FeatureGuideModal } from '@/components/FeatureGuideModal';
 import { OnboardingTour } from '@/components/OnboardingTour';
 import { ChecklistTemplateModal } from '@/components/ChecklistTemplateModal';
 import { ToastContainer } from '@/components/Toast';
+import { CommandPalette } from '@/components/CommandPalette';
 
 export const MainApp: React.FC = () => {
   const {
@@ -94,6 +95,7 @@ export const MainApp: React.FC = () => {
       <NewTaskModal />
       <DirectRequestModal />
       <ViewCustomizerModal />
+      <CommandPalette />
       <ResourceModal />
       <SettingsModal />
       <AdminPasswordModal />
