@@ -195,6 +195,8 @@ export function syncTaskChecklistChangesToTodos(
   const now = new Date().toISOString();
   return todos.map((todo) => {
     if (todo.taskId !== taskId || !todo.checklistItemId) return todo;
+    // Accepted items are signed records; checklist edits must not rewrite them.
+    if (todo.acceptanceStatus === 'ACCEPTED') return todo;
     const matched = byId.get(todo.checklistItemId);
     if (!matched) return todo;
     if (todo.done === matched.done && todo.title === matched.text) return todo;
@@ -202,11 +204,7 @@ export function syncTaskChecklistChangesToTodos(
       ...todo,
       title: matched.text,
       done: matched.done,
-      acceptanceStatus: matched.done
-        ? todo.acceptanceStatus === 'ACCEPTED'
-          ? 'ACCEPTED'
-          : 'SUBMITTED'
-        : 'PENDING',
+      acceptanceStatus: matched.done ? 'SUBMITTED' : 'PENDING',
       updatedAt: now,
     };
   });

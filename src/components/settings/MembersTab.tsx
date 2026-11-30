@@ -1,18 +1,20 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLabFlow } from '@/context/LabFlowContext';
 import { AccessRole } from '@/types';
 import { deriveAccessRole } from '@/utils/rbac';
 import { computeMemberWorkloadMap, findDuplicateMemberGroups } from '@/utils/memberWorkload';
 import { MemberAvatar } from '@/components/MemberAvatar';
 import { MemberProfileEditor } from '@/components/settings/MemberProfileEditor';
+import { MemberInvitesPanel } from '@/components/settings/MemberInvitesPanel';
 import {
   Briefcase,
   CheckCircle,
   Flame,
   GitMerge,
   KeyRound,
+  Lock,
   MessageSquare,
   Pencil,
   Trash2,
@@ -56,6 +58,40 @@ export const MembersTab: React.FC = () => {
 
   const duplicateGroups = useMemo(() => findDuplicateMemberGroups(members), [members]);
 
+  // Login lockouts (server-only state). Managers see who is locked and can lift it.
+  const [loginGuards, setLoginGuards] = useState<
+    Record<string, { locked: boolean; failures: number; lockedUntil?: string }>
+  >({});
+  const isManager = canManageLab();
+  const loadLoginGuards = useCallback(async () => {
+    if (!isManager) return;
+    try {
+      const res = await fetch('/api/auth/member/lock', { cache: 'no-store' });
+      if (!res.ok) return;
+      const body = (await res.json()) as {
+        guards?: Array<{ key: string; locked: boolean; failures: number; lockedUntil?: string }>;
+      };
+      setLoginGuards(Object.fromEntries((body.guards || []).map((guard) => [guard.key, guard])));
+    } catch {}
+  }, [isManager]);
+  useEffect(() => {
+    void loadLoginGuards();
+  }, [loadLoginGuards]);
+
+  const unlockMemberLogin = async (memberId: string, name: string) => {
+    const res = await fetch('/api/auth/member/lock', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId }),
+    }).catch(() => null);
+    if (res?.ok) {
+      addToast(language === 'zh' ? '已解除登录锁定' : 'Login lock cleared', name, 'success');
+      await loadLoginGuards();
+    } else {
+      addToast(language === 'zh' ? '解锁失败' : 'Unlock failed', '', 'error');
+    }
+  };
+
   const submitResetPin = async () => {
     if (!resetTarget || isResettingPin) return;
     const cleanPin = resetPin.trim();
@@ -93,6 +129,7 @@ export const MembersTab: React.FC = () => {
       );
       setResetTarget(null);
       setResetPin('');
+      void loadLoginGuards();
     } catch {
       setResetError(
         language === 'zh' ? '无法连接服务器' : 'Could not reach the server'
@@ -130,6 +167,25 @@ export const MembersTab: React.FC = () => {
           {language === 'zh'
             ? '👑 导师委派权限：可在下方将任意成员设为「🛡️ 系统管理员（学生协管）」，其权限仅次于导师、高于所有普通成员，协助日常管理及沟通协调。'
             : '👑 PI Delegation: Assign any lab member as "🛡️ System Admin" below to delegate coordination authority second only to the PI.'}
+        </div>
+      )}
+
+      {isManager && <MemberInvitesPanel language={language} addToast={addToast} />}
+
+      {effectiveIsAdmin && loginGuards.__admin__?.locked && (
+        <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-800 dark:text-rose-200 flex items-center justify-between gap-2">
+          <span>
+            {language === 'zh'
+              ? `管理员登录因连续输错已锁定至 ${loginGuards.__admin__.lockedUntil?.slice(11, 16)} UTC。`
+              : `Admin sign-in is locked after repeated failures until ${loginGuards.__admin__.lockedUntil?.slice(11, 16)} UTC.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void unlockMemberLogin('__admin__', 'Admin')}
+            className="px-2 py-0.5 rounded bg-rose-600 text-white font-semibold"
+          >
+            {language === 'zh' ? '解除' : 'Clear'}
+          </button>
         </div>
       )}
 
@@ -303,6 +359,29 @@ export const MembersTab: React.FC = () => {
                       {memberRole === 'SYS_ADMIN' && (
                         <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35 font-semibold">
                           🛡️ {language === 'zh' ? '系统管理员' : 'SysAdmin'}
+                        </span>
+                      )}
+                      {loginGuards[m.id]?.locked && (
+                        <button
+                          type="button"
+                          onClick={() => void unlockMemberLogin(m.id, displayName)}
+                          disabled={!effectiveIsAdmin && (memberRole === 'ADMIN_PI' || memberRole === 'SYS_ADMIN')}
+                          className="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-semibold flex items-center gap-0.5 disabled:cursor-not-allowed"
+                          title={
+                            language === 'zh'
+                              ? `连续输错 PIN 已锁定至 ${loginGuards[m.id].lockedUntil?.slice(11, 16)} UTC，点击解除`
+                              : `Locked after failed PINs until ${loginGuards[m.id].lockedUntil?.slice(11, 16)} UTC; click to unlock`
+                          }
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                          {language === 'zh' ? '已锁定 · 解除' : 'Locked · Unlock'}
+                        </button>
+                      )}
+                      {!loginGuards[m.id]?.locked && (loginGuards[m.id]?.failures || 0) > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium">
+                          {language === 'zh'
+                            ? `近期 PIN 错误 ${loginGuards[m.id].failures} 次`
+                            : `${loginGuards[m.id].failures} recent PIN failure(s)`}
                         </span>
                       )}
                       {isCurrent && (

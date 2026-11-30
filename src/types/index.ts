@@ -520,6 +520,11 @@ export type AuditAction =
   | 'ADMIN_UNLOCK'
   | 'ADMIN_LOGOUT'
   | 'ADMIN_PASSWORD_CHANGE'
+  | 'ADMIN_LOCKED'
+  | 'MEMBER_LOCKED'
+  | 'MEMBER_UNLOCKED'
+  | 'MEMBER_INVITED'
+  | 'MEMBER_INVITE_REVOKED'
   | 'PROJECT_SNAPSHOT';
 
 export interface AuditEvent {

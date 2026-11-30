@@ -66,6 +66,48 @@ function deny(reason: string): AuthorizationResult {
   return { ok: false, error: `FORBIDDEN: ${reason}` };
 }
 
+const MEMBER_NAME_MAX = 80;
+const MEMBER_TITLE_MAX = 120;
+const AVATAR_MAX_LENGTH = 512_000;
+const AVATAR_PATTERN = /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Profile fields members (and managers) write through workspace sync get the
+ * same limits registration applies. Avatars must be inline images: a remote
+ * URL would be fetched by every viewer's browser and leak who looked at it.
+ */
+function validateMemberProfile(
+  member: LabMember,
+  previous: LabMember | undefined,
+  members: LabMember[]
+): string | null {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  if (text(member.nameZh).length > MEMBER_NAME_MAX || text(member.nameEn).length > MEMBER_NAME_MAX) {
+    return `member ${member.id} name exceeds ${MEMBER_NAME_MAX} characters`;
+  }
+  if (text(member.titleZh).length > MEMBER_TITLE_MAX || text(member.titleEn).length > MEMBER_TITLE_MAX) {
+    return `member ${member.id} title exceeds ${MEMBER_TITLE_MAX} characters`;
+  }
+  const email = text(member.email).trim().toLowerCase();
+  if (email !== text(previous?.email).trim().toLowerCase()) {
+    if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+      return `member ${member.id} email is not a valid address`;
+    }
+    const taken = members.some(
+      (other) => other.id !== member.id && text(other.email).trim().toLowerCase() === email
+    );
+    if (taken) return `email ${email} already belongs to another member`;
+  }
+  const avatar = text(member.avatar);
+  if (avatar !== text(previous?.avatar) && avatar) {
+    if (avatar.length > AVATAR_MAX_LENGTH || !AVATAR_PATTERN.test(avatar)) {
+      return `member ${member.id} avatar must be an inline image (data:image/...) under 500 KB`;
+    }
+  }
+  return null;
+}
+
 function isElevatedRole(role: string | undefined): boolean {
   return role === 'ADMIN_PI' || role === 'SYS_ADMIN';
 }
@@ -129,6 +171,8 @@ export function authorizeWorkspaceMutation(
     if (member.sessionVersion !== undefined) {
       return deny('session version is server-managed');
     }
+    const invalid = validateMemberProfile(member as LabMember, undefined, next.members);
+    if (invalid) return deny(invalid);
   }
   for (const { before, after } of memberDiff.updated) {
     const isSelf = before.id === actor.id;
@@ -137,6 +181,8 @@ export function authorizeWorkspaceMutation(
     }
     const beforeRole = deriveAccessRole(before as LabMember);
     const afterRole = deriveAccessRole(after as LabMember);
+    const invalidProfile = validateMemberProfile(after as LabMember, before as LabMember, next.members);
+    if (invalidProfile) return deny(invalidProfile);
     if (isSelf) {
       if (before.role !== after.role) {
         return deny('members cannot change their own role');
@@ -174,7 +220,7 @@ export function authorizeWorkspaceMutation(
       !canAssignAccessRole(
         false,
         role,
-        member.accessRole || 'STUDENT_RA',
+        deriveAccessRole(member as LabMember),
         'STUDENT_RA'
       )
     ) {
@@ -234,6 +280,15 @@ export function authorizeWorkspaceMutation(
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 720;
   const validVram = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+
+  // Guest accounts (visiting scholars) can see shared instruments but may not
+  // occupy them; otherwise any invited guest could tie up every idle GPU.
+  if (
+    role === 'AUDITOR_GUEST' &&
+    (resourceDiff.updated.length > 0 || movementDiff.created.length > 0)
+  ) {
+    return deny('guest accounts cannot claim or release lab resources');
+  }
 
   for (const { before, after } of resourceDiff.updated) {
     if (canManageSharedSettings(actor)) continue;
@@ -650,6 +705,19 @@ export function authorizeWorkspaceMutation(
     }
     const isOwner = before.memberId === actor.id;
     const isReviewer = isTodoReviewer(before);
+    // An accepted item is a signed record: nobody but an admin may edit it, and
+    // the owner cannot quietly reopen it while the acceptance signer remains.
+    if (before.acceptanceStatus === 'ACCEPTED') {
+      if (after.acceptanceStatus === 'ACCEPTED') {
+        return deny(`accepted weekly todo ${after.id} is read-only`);
+      }
+      if (isOwner || !isReviewer) {
+        return deny(`only a reviewer may reopen accepted weekly todo ${after.id}`);
+      }
+      if (after.acceptedById && after.acceptedById !== actor.id) {
+        return deny('reopening must record the reviewer who reopened it');
+      }
+    }
     if (!isOwner && !canReviewTodoTarget(before)) {
       return deny(`cannot review a higher-privilege member's todo ${after.id}`);
     }
@@ -700,7 +768,14 @@ export function authorizeWorkspaceMutation(
     ) {
       return deny('cannot forge an assignment signer');
     }
-    if (before.acceptedById && after.acceptedById !== before.acceptedById && !actor.isAdmin) {
+    // The signer is the reviewer behind the latest decision: it may only change
+    // to the acting reviewer, never to someone else.
+    if (
+      before.acceptedById &&
+      after.acceptedById !== before.acceptedById &&
+      !actor.isAdmin &&
+      !(isReviewer && !isOwner && (!after.acceptedById || after.acceptedById === actor.id))
+    ) {
       return deny('acceptance signer is immutable');
     }
     if (!before.acceptedById && after.acceptedById && !actor.isAdmin) {

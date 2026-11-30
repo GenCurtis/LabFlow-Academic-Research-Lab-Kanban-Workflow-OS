@@ -61,6 +61,7 @@ import { normalizeExternalUrl } from '@/utils/venues';
 import { sanitizeNotificationSettings } from '@/utils/notificationPayloads';
 import {
   getDefaultWorkspaceData,
+  pinServerTimestamps,
   sanitizeWorkspaceData,
   withoutMemberSecrets,
 } from '@/lib/workspaceSanitize';
@@ -193,7 +194,15 @@ function preserveMemberPins(
   const currentById = new Map(current.map((member) => [member.id, member]));
   return next.map((member) => {
     const previous = currentById.get(member.id);
-    if (!previous) return member;
+    if (!previous) {
+      // Admin snapshots skip authz, so this is the only gate for new members:
+      // they start without a PIN (activated via the reset endpoint) and with a
+      // server-chosen session version.
+      const fresh = { ...member };
+      delete fresh.pin;
+      delete fresh.sessionVersion;
+      return fresh;
+    }
     // PIN hashes are server-managed. Even a manager/admin snapshot must not
     // overwrite an existing hash; PIN changes go through the auth endpoint.
     const preserved = {
@@ -896,7 +905,7 @@ export async function saveWorkspaceData(
       };
     }
 
-    const sanitized = sanitizeWorkspaceData(nextData);
+    const sanitized = pinServerTimestamps(current.data, sanitizeWorkspaceData(nextData));
     const nextWorkspace: LabWorkspaceData = {
       ...sanitized,
       // A public GET strips PINs; a subsequent whole-workspace PUT must not

@@ -254,3 +254,78 @@ export function sanitizeWorkspaceData(input: Partial<LabWorkspaceData>): LabWork
     notificationSettings: sanitizeNotificationSettings(input.notificationSettings),
   };
 }
+
+const TIMESTAMPED_COLLECTIONS = [
+  'stages',
+  'tasks',
+  'projects',
+  'members',
+  'venues',
+  'resources',
+  'resourceMovements',
+  'literatureItems',
+  'weeklyTodos',
+  'directRequests',
+  'checklistTemplates',
+] as const;
+
+const CLOCK_SKEW_MS = 5 * 60_000;
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined';
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+    .join(',')}}`;
+}
+
+function contentFingerprint(entity: Record<string, unknown>): string {
+  const clone: Record<string, unknown> = { ...entity };
+  delete clone.createdAt;
+  delete clone.updatedAt;
+  delete clone.pin;
+  delete clone.hasPin;
+  delete clone.sessionVersion;
+  return stableStringify(clone);
+}
+
+/**
+ * Timestamps are server-managed for entities that already exist. Authorization
+ * ignores them when deciding what changed, so without this a member could
+ * backdate or "touch" another member's records unaudited: `createdAt` is
+ * always kept, and `updatedAt` only moves when the content actually changed
+ * (and never into the future).
+ */
+export function pinServerTimestamps(
+  current: LabWorkspaceData,
+  next: LabWorkspaceData,
+  now = Date.now()
+): LabWorkspaceData {
+  const result = { ...next } as unknown as Record<string, unknown>;
+  for (const key of TIMESTAMPED_COLLECTIONS) {
+    const before = (current as unknown as Record<string, unknown>)[key];
+    const after = result[key];
+    if (!Array.isArray(before) || !Array.isArray(after)) continue;
+    const previousById = new Map(
+      (before as Array<Record<string, unknown>>).map((item) => [item.id, item])
+    );
+    result[key] = (after as Array<Record<string, unknown>>).map((item) => {
+      const previous = previousById.get(item.id);
+      if (!previous) return item;
+      const pinned: Record<string, unknown> = { ...item };
+      if ('createdAt' in previous) pinned.createdAt = previous.createdAt;
+      if ('updatedAt' in previous || 'updatedAt' in item) {
+        const changed = contentFingerprint(previous) !== contentFingerprint(item);
+        const claimed = Date.parse(String(item.updatedAt));
+        if (!changed) pinned.updatedAt = previous.updatedAt;
+        else if (!Number.isFinite(claimed) || claimed > now + CLOCK_SKEW_MS) {
+          pinned.updatedAt = new Date(now).toISOString();
+        }
+      }
+      return pinned;
+    });
+  }
+  return result as unknown as LabWorkspaceData;
+}

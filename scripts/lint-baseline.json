@@ -7,15 +7,15 @@
     "src/components/settings/NotificationsTab.tsx": 1112,
     "src/components/ArchitectureCloudView.tsx": 2372,
     "src/components/WeeklyTodosView.tsx": 1289,
-    "src/context/LabFlowContext.tsx": 3912,
+    "src/context/LabFlowContext.tsx": 3791,
     "src/data/cabLabPreset.ts": 1129
   },
   "reasons": {
-    "src/context/LabFlowContext.tsx": "P1 literature/resource wiring added to the central provider; next refactor extracts cache/serialize/action modules."
+    "src/context/LabFlowContext.tsx": "Context type and cache helpers moved to labDataContextType.ts / workspaceCache.ts (2026-11-29); baseline lowered to the new size. Next split: auth actions and sync engine."
   },
   "fileBytes": {
     "src/components/ArchitectureCloudView.tsx": 108511,
-    "src/context/LabFlowContext.tsx": 130526,
+    "src/context/LabFlowContext.tsx": 129437,
     "src/components/WeeklyTodosView.tsx": 61625,
     "src/components/settings/NotificationsTab.tsx": 48999,
     "src/data/cabLabPreset.ts": 41199

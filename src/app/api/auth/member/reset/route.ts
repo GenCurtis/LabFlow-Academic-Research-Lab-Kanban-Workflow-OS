@@ -8,6 +8,7 @@ import {
   isSameOriginRequest,
   rateLimitResponse,
 } from '@/lib/requestSecurity';
+import { clearLoginGuard } from '@/lib/loginGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,8 @@ export async function POST(req: NextRequest) {
         { status: result.error === 'MEMBER_NOT_FOUND' ? 404 : 400 }
       );
     }
+    // A fresh PIN from the admin also lifts any lockout on the account.
+    await clearLoginGuard(body.memberId);
     return NextResponse.json({ ok: true, revision: result.revision });
   } catch {
     return NextResponse.json({ error: 'PIN reset failed' }, { status: 500 });

@@ -19,7 +19,15 @@ function timingSafeMatch(provided: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function authorizeDigestTrigger(req: NextRequest): Promise<{
+/**
+ * GET is for cron only (secret header). A browser can be made to issue a
+ * cross-site GET with the admin's cookies, so GET never acts on an admin
+ * session; the Settings button uses POST.
+ */
+async function authorizeDigestTrigger(
+  req: NextRequest,
+  options: { allowAdminSession: boolean }
+): Promise<{
   authorized: boolean;
   reason?: string;
 }> {
@@ -28,7 +36,7 @@ async function authorizeDigestTrigger(req: NextRequest): Promise<{
     await getResolvedIntegrationSecrets(),
   ];
 
-  const isAdmin = await isAdminSessionValid(tokenCookie);
+  const isAdmin = options.allowAdminSession && (await isAdminSessionValid(tokenCookie));
   if (isAdmin) {
     if (!isSameOriginRequest(req)) {
       return { authorized: false, reason: 'Cross-origin digest trigger rejected' };
@@ -40,9 +48,10 @@ async function authorizeDigestTrigger(req: NextRequest): Promise<{
   const bearer = authHeader.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()
     : '';
+  // Header only: a secret in the query string ends up in access logs and
+  // browser history.
   const headerSecret = req.headers.get('x-cron-secret')?.trim() || '';
-  const querySecret = req.nextUrl.searchParams.get('secret')?.trim() || '';
-  const candidate = bearer || headerSecret || querySecret;
+  const candidate = bearer || headerSecret;
 
   if (secrets.cronSecret && timingSafeMatch(candidate, secrets.cronSecret)) {
     return { authorized: true };
@@ -92,7 +101,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ previewOnly: true, report });
     }
 
-    const auth = await authorizeDigestTrigger(req);
+    const auth = await authorizeDigestTrigger(req, { allowAdminSession: false });
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.reason }, { status: 401 });
     }
@@ -142,7 +151,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ previewOnly: true, report });
     }
 
-    const auth = await authorizeDigestTrigger(req);
+    const auth = await authorizeDigestTrigger(req, { allowAdminSession: true });
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.reason }, { status: 403 });
     }

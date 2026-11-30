@@ -4,11 +4,11 @@ import {
   MEMBER_COOKIE_NAME,
 } from '@/lib/auth';
 import {
-  authenticateMemberPin,
   changeMemberPin,
   getMemberBySession,
   revokeMemberSessions,
 } from '@/lib/store';
+import { attemptMemberLogin } from '@/lib/loginGuard';
 import {
   checkRateLimit,
   forbiddenOriginResponse,
@@ -48,14 +48,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'memberId and pin are required' }, { status: 400 });
     }
 
-    const limit = checkRateLimit(
-      `member-login:${body.memberId}:${getClientIp(req)}`,
-      10,
-      60_000
-    );
-    if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
+    const ip = getClientIp(req);
+    // Per-account throttle plus a per-client cap so one client cannot spray
+    // guesses across every account. Lockout (attemptMemberLogin) is the real
+    // brute-force control; these only keep the request rate sane.
+    const accountLimit = checkRateLimit(`member-login:${body.memberId}:${ip}`, 10, 60_000);
+    if (!accountLimit.allowed) return rateLimitResponse(accountLimit.retryAfterSeconds);
+    const clientLimit = checkRateLimit(`member-login-client:${ip}`, 30, 60_000);
+    if (!clientLimit.allowed) return rateLimitResponse(clientLimit.retryAfterSeconds);
 
-    const result = await authenticateMemberPin(body.memberId, body.pin);
+    const result = await attemptMemberLogin(body.memberId, body.pin);
+    if (result.error === 'MEMBER_LOCKED') {
+      const retryAfter = result.lock?.retryAfterSeconds || 60;
+      return NextResponse.json(
+        { ok: false, error: 'MEMBER_LOCKED', lockedUntil: result.lock?.lockedUntil, retryAfterSeconds: retryAfter },
+        { status: 423, headers: { 'Retry-After': String(retryAfter) } }
+      );
+    }
     if (!result.ok || !result.token || !result.member) {
       const status =
         result.error === 'MEMBER_NOT_FOUND'
@@ -65,7 +74,11 @@ export async function POST(req: NextRequest) {
           ? 403
           : 401;
       return NextResponse.json(
-        { ok: false, error: result.error || 'Invalid PIN' },
+        {
+          ok: false,
+          error: result.error || 'Invalid PIN',
+          failuresRemaining: result.lock?.failuresRemaining,
+        },
         { status }
       );
     }

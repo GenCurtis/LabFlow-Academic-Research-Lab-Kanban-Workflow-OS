@@ -20,7 +20,6 @@ import { NewTaskModal } from '@/components/NewTaskModal';
 import { ResourceModal } from '@/components/ResourceModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { AdminPasswordModal } from '@/components/AdminPasswordModal';
-import { MemberRegisterModal } from '@/components/MemberRegisterModal';
 import { MyProfileModal } from '@/components/MyProfileModal';
 import { AIImportModal } from '@/components/AIImportModal';
 import { TaskDetailDrawer } from '@/components/TaskDetailDrawer';
@@ -99,7 +98,6 @@ export const MainApp: React.FC = () => {
       <ResourceModal />
       <SettingsModal />
       <AdminPasswordModal />
-      <MemberRegisterModal />
       <MyProfileModal />
       <AIImportModal />
       <TaskLogicTreeModal />

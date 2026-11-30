@@ -26,6 +26,8 @@ const AUTH_CALLS = new Set([
   'authenticateMemberPin',
   'getMemberBySession',
   'authorizeDigestTrigger',
+  'attemptMemberLogin',
+  'attemptAdminLogin',
 ]);
 
 const REQUIRED_CALLS = [
@@ -55,6 +57,24 @@ const REQUIRED_CALLS = [
     reason: 'digest POST must authorize before dispatch',
   },
   {
+    file: 'src/app/api/auth/member/route.ts',
+    exportName: 'POST',
+    calls: ['attemptMemberLogin'],
+    reason: 'member sign-in must go through the lockout guard, not authenticateMemberPin directly',
+  },
+  {
+    file: 'src/app/api/auth/admin/route.ts',
+    exportName: 'POST',
+    calls: ['attemptAdminLogin'],
+    reason: 'admin sign-in must go through the lockout guard, not authenticateAdminPassword directly',
+  },
+  {
+    file: 'src/app/api/auth/register/route.ts',
+    exportName: 'POST',
+    calls: ['registerWithInvite'],
+    reason: 'registration is invite-only; it must consume a pending invite',
+  },
+  {
     file: 'src/app/api/audit/route.ts',
     exportName: 'GET',
     calls: ['getRequestActor'],
@@ -74,7 +94,7 @@ const DEFAULT_ALLOWLIST = {
     {
       file: 'src/app/api/auth/register/route.ts',
       exportName: 'POST',
-      reason: 'Public self-registration; separately rate-limited and pinned to low-privilege roles.',
+      reason: 'Invite-gated registration: needs a single-use, expiring invite token; role and email come from the invite.',
       expires: '2027-06-30',
     },
   ],

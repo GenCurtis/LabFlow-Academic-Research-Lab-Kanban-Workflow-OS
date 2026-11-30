@@ -21,6 +21,42 @@ export function hashMemberPin(pin: string): string {
   return `scrypt$${salt}$${derived}`;
 }
 
+function scryptAsync(secret: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(secret, salt, SCRYPT_KEY_LENGTH, (error, derived) =>
+      error ? reject(error) : resolve(derived)
+    );
+  });
+}
+
+/**
+ * Non-blocking variants for request paths. scryptSync stalls the event loop
+ * (and, inside withStoreLock, every other request) for each attempt, which an
+ * attacker hammering the login endpoint would otherwise turn into a DoS.
+ */
+export async function hashMemberPinAsync(pin: string): Promise<string> {
+  const salt = crypto.randomBytes(SCRYPT_SALT_BYTES).toString('hex');
+  const derived = await scryptAsync(pin.trim(), salt);
+  return `scrypt$${salt}$${derived.toString('hex')}`;
+}
+
+export async function verifyMemberPinAsync(
+  candidatePin: string,
+  storedPin?: string
+): Promise<boolean> {
+  const clean = candidatePin.trim();
+  if (!storedPin || !clean) return false;
+  if (!storedPin.startsWith('scrypt$')) return verifyMemberPin(candidatePin, storedPin);
+  const parts = storedPin.split('$');
+  if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+  try {
+    const actual = await scryptAsync(clean, parts[1]);
+    return timingSafeEqualHex(actual.toString('hex'), parts[2]);
+  } catch {
+    return false;
+  }
+}
+
 export function needsPinRehash(storedPin?: string): boolean {
   if (!storedPin) return false;
   return !storedPin.startsWith('scrypt$');

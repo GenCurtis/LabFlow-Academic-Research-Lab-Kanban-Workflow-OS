@@ -84,8 +84,6 @@ export interface UIContextType {
   setIsMemberManagerOpen: (open: boolean) => void;
   isPasswordModalOpen: boolean;
   setIsPasswordModalOpen: (open: boolean) => void;
-  isRegisterModalOpen: boolean;
-  setIsRegisterModalOpen: (open: boolean) => void;
   selectedTask: TaskItem | null;
   setSelectedTask: React.Dispatch<React.SetStateAction<TaskItem | null>>;
   logicTreeTaskId: string | null;
@@ -150,7 +148,6 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   const [isStageSettingsOpen, setIsStageSettingsOpen] = useState<boolean>(false);
   const [isMemberManagerOpen, setIsMemberManagerOpen] = useState<boolean>(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState<boolean>(false);
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState<boolean>(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [logicTreeTaskId, setLogicTreeTaskId] = useState<string | null>(null);
   const [isMyProfileModalOpen, setIsMyProfileModalOpen] = useState<boolean>(false);
@@ -249,8 +246,6 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         setIsMemberManagerOpen,
         isPasswordModalOpen,
         setIsPasswordModalOpen,
-        isRegisterModalOpen,
-        setIsRegisterModalOpen,
         selectedTask,
         setSelectedTask,
         logicTreeTaskId,

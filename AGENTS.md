@@ -25,7 +25,9 @@
 4. **权限在服务端收口**：`GET /api/labflow` 按 viewer 投影（匿名只看成员目录），`PUT` 调
    `authorizeWorkspaceMutation`；成员 PIN 在服务端校验并签发 HttpOnly `labflow_member_session`，
    响应不含 PIN 哈希（包括任务里嵌套的 leadAuthor/pi）；`PUT` 永不接受成员 PIN 哈希或
-   客户端写入的 `sessionVersion`。RBAC 仍是单工作区角色规则，不是多租户。
+   客户端写入的 `sessionVersion`。注册仅限邀请（`src/lib/memberInvites.ts`），登录有连续失败锁定
+   （`src/lib/loginGuard.ts`）；两者状态在服务端专属的 `src/lib/securityStore.ts`，不进工作区快照。
+   RBAC 仍是单工作区角色规则，不是多租户。
 5. **Prisma schema 不是权威模型**：它只是 `LabWorkspaceData` 的关系型投影；
    `Blocker` 表当前从未写入，周待办/请求/模板/通知设置/审计存在 `WorkspaceConfig` 的 JSON 列。
 

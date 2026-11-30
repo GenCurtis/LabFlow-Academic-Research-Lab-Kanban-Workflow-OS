@@ -6,7 +6,6 @@ import {
   MEMBER_COOKIE_NAME,
 } from '@/lib/auth';
 import {
-  authenticateAdminPassword,
   changeAdminPassword,
   getMemberBySession,
   isAdminSessionValid,
@@ -22,6 +21,8 @@ import {
   isSecureRequest,
   rateLimitResponse,
 } from '@/lib/requestSecurity';
+import { attemptAdminLogin } from '@/lib/loginGuard';
+import { deriveAccessRole } from '@/utils/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,8 +40,15 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as { password?: string; memberId?: string };
     const password = typeof body?.password === 'string' ? body.password : '';
-    const auth = await authenticateAdminPassword(password);
+    const auth = await attemptAdminLogin(password);
 
+    if (auth.lock.locked) {
+      const retryAfter = auth.lock.retryAfterSeconds || 60;
+      return NextResponse.json(
+        { unlocked: false, error: 'ADMIN_LOCKED', lockedUntil: auth.lock.lockedUntil, retryAfterSeconds: retryAfter },
+        { status: 423, headers: { 'Retry-After': String(retryAfter) } }
+      );
+    }
     if (!auth.valid || !auth.token) {
       return NextResponse.json({ unlocked: false, error: 'Invalid password' }, { status: 401 });
     }
@@ -104,12 +112,16 @@ export async function DELETE(req: NextRequest) {
   if (adminToken && (await isAdminSessionValid(adminToken))) {
     await revokeAdminSessions();
   }
+  // Locking admin drops admin rights only. The PI's member session is the one
+  // exception: PI accounts sign in with the admin password, so their member
+  // session ends with it. Everyone else stays signed in as themselves.
   const memberToken = req.cookies.get(MEMBER_COOKIE_NAME)?.value;
   const member = await getMemberBySession(memberToken);
-  if (member) {
+  const endsMemberSession = Boolean(member && deriveAccessRole(member) === 'ADMIN_PI');
+  if (member && endsMemberSession) {
     await revokeMemberSessions(member.id);
   }
-  const res = NextResponse.json({ unlocked: false });
+  const res = NextResponse.json({ unlocked: false, memberSignedOut: endsMemberSession });
   res.cookies.set(ADMIN_COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'lax',
@@ -117,12 +129,14 @@ export async function DELETE(req: NextRequest) {
     maxAge: 0,
     secure: isSecureRequest(req),
   });
-  res.cookies.set(MEMBER_COOKIE_NAME, '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-    secure: isSecureRequest(req),
-  });
+  if (endsMemberSession) {
+    res.cookies.set(MEMBER_COOKIE_NAME, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+      secure: isSecureRequest(req),
+    });
+  }
   return res;
 }

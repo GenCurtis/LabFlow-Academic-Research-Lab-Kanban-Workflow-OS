@@ -4,7 +4,7 @@
     {
       "file": "src/app/api/auth/register/route.ts",
       "exportName": "POST",
-      "reason": "Public self-registration; rate-limited to 20/hour, PIN hashed server-side, role pinned to STUDENT_RA/AUDITOR_GUEST.",
+      "reason": "Invite-gated registration: requires a single-use, expiring invite token issued by a lab manager (registerWithInvite); role and email come from the invite; rate-limited 20/hour per client.",
       "expires": "2027-06-30"
     }
   ]

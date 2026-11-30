@@ -911,7 +911,8 @@ export const WeeklyTodosView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => updateWeeklyTodo(todo.id, { done: !todo.done })}
-                          className="mt-0.5 text-slate-400 hover:text-indigo-500 transition-colors shrink-0"
+                          disabled={todo.acceptanceStatus === 'ACCEPTED' && !isAdminUnlocked}
+                          className="mt-0.5 text-slate-400 hover:text-indigo-500 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition-colors shrink-0"
                           title={
                             linkedChecklistItem
                               ? isZh

@@ -58,6 +58,17 @@ export function checkRateLimit(
   };
 }
 
+function trustedProxyHops(): number {
+  const raw = Number(process.env.LABFLOW_TRUSTED_PROXY_HOPS);
+  return Number.isInteger(raw) && raw >= 1 && raw <= 10 ? raw : 1;
+}
+
+/**
+ * Client address for rate limiting. Behind a trusted proxy, X-Forwarded-For is
+ * "<whatever the client sent>, ..., <address each proxy saw>": proxies append,
+ * so only the right-most `LABFLOW_TRUSTED_PROXY_HOPS` entries are trustworthy.
+ * The left-most entry is attacker-controlled and must never key a limiter.
+ */
 export function getClientIp(req: NextRequest): string {
   const trustProxy =
     process.env.LABFLOW_TRUST_PROXY === '1' ||
@@ -70,9 +81,15 @@ export function getClientIp(req: NextRequest): string {
         process.env.WEBSITE_INSTANCE_ID
     );
   if (!trustProxy) return 'direct';
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim() || 'unknown';
-  return req.headers.get('x-real-ip') || 'unknown';
+  const forwarded = (req.headers.get('x-forwarded-for') || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (forwarded.length > 0) {
+    const index = Math.max(0, forwarded.length - trustedProxyHops());
+    return forwarded[index] || 'unknown';
+  }
+  return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
 export function isSecureRequest(req: NextRequest): boolean {
@@ -83,11 +100,16 @@ export function isSecureRequest(req: NextRequest): boolean {
 }
 
 /**
- * Same-origin check for cookie-authenticated mutations. Requests without an
- * Origin/Referer are allowed for non-browser clients (curl/tests); browsers
- * always send one for JSON POST/PUT with cookies.
+ * Same-origin check for cookie-authenticated requests. Browsers always send
+ * Sec-Fetch-Site, so a cross-site request is rejected even when Origin and
+ * Referer are stripped (e.g. a top-level navigation with no-referrer). Requests
+ * without any of these headers come from non-browser clients (curl, cron,
+ * tests), which cannot ride a victim's cookies, and are allowed.
  */
 export function isSameOriginRequest(req: NextRequest): boolean {
+  const fetchSite = req.headers.get('sec-fetch-site');
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') return false;
+
   const origin = req.headers.get('origin');
   const referer = req.headers.get('referer');
   const candidate = origin || referer;

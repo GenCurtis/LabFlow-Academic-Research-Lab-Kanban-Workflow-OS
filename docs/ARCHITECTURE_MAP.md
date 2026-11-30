@@ -161,7 +161,7 @@ interface LabWorkspaceData {
 
 ```text
 state change
-  → 把每个 slice 写回 localStorage（key 见 `src/context/LabFlowContext.tsx#CACHE_KEYS`）
+  → 把每个 slice 写回 localStorage（key 见 `src/context/workspaceCache.ts#CACHE_KEYS`）
   → serializeWorkspace(latestWorkspaceRef.current)
   → 与 lastSyncedSerializedRef 比较
       ├─ 相同：清 pending / 清错误 / 标记 synced
@@ -364,10 +364,11 @@ src/__tests__/                            // 至少一个 round-trip 测试
 
 - PIN 哈希：服务端 scrypt（`src/lib/pinHash.ts`），格式 `scrypt$salt$digest`；旧 `sha256$` 登录后升级，明文 PIN 拒绝。
 - 登录/注册/改 PIN 都在服务端：`POST /api/auth/member`、`POST /api/auth/register`、`PUT /api/auth/member`。
+- 注册仅限邀请：管理员在「设置 → 成员管理」签发邀请，服务端发送带一次性令牌的链接（只存 sha256），受邀人打开后看到预填表单，只需设置 PIN。邀请与登录锁定状态存在服务端专属的 `.data/labflow-security.json`（`src/lib/securityStore.ts`），不进入工作区快照。
 - 成员 cookie `labflow_member_session`：HttpOnly、SameSite=Lax、7 天，payload 含 `memberId/accessRole/exp/sv`；`sv` 与成员 `sessionVersion` 比对，改 PIN/登出会吊销旧 token 并 bump revision。
 - `sessionVersion` 完全服务端管理：`GET` 不返回，`sanitizeWorkspaceData` 保留存储值，`authorizeWorkspaceMutation` 拒绝客户端创建/修改。
 - `GET /api/labflow` 按 viewer 投影；匿名只返回成员目录（邮箱清空），认证成员只返回可见任务/项目/请求；`weeklyTodos` 只返回本人/管理员可见项；**任何响应都不含 PIN 哈希或 `sessionVersion`**（包括任务里嵌套的 `leadAuthor/pi`），嵌套 `email` 也清空。
-- 无 PIN 的账户不可自助认领：`authenticateMemberPin` 返回 `ADMIN_PIN_RESET_REQUIRED`，管理员通过 `POST /api/auth/member/reset` 设置初始 PIN；`ADMIN_PI` 账户必须用管理员密码。新成员仍可自助注册并直接设置 PIN。
+- 无 PIN 的账户不可自助认领：`authenticateMemberPin` 返回 `ADMIN_PIN_RESET_REQUIRED`，管理员通过 `POST /api/auth/member/reset` 设置初始 PIN；`ADMIN_PI` 账户必须用管理员密码。新成员只能通过邀请链接注册。
 
 ### 6.3 RBAC 的边界
 
@@ -390,15 +391,18 @@ src/__tests__/                            // 至少一个 round-trip 测试
 | `/api/labflow` | PUT | 成员或管理员 cookie；same-origin；60/min | `{data, expectedRevision, requireAdmin?}` | 必须完整快照 + 正 revision；服务端 authz；409 冲突；503 只读/DB 不可达 |
 | `/api/health` | GET | 公开 | — | `{ok, storageMode, revision, updatedAt}`；失败 500 |
 | `/api/auth/admin` | GET | cookie 可选 | — | `{unlocked}` |
-| `/api/auth/admin` | POST | 密码；30/min | `{password, memberId?}` | 设置 admin cookie；`memberId` 为 PI 时同时签发成员 cookie |
+| `/api/auth/admin` | POST | 密码；30/min；连续 10 次失败锁定（`src/lib/loginGuard.ts#attemptAdminLogin`） | `{password, memberId?}` | 设置 admin cookie；`memberId` 为 PI 时同时签发成员 cookie；锁定期间 423 + `Retry-After` |
 | `/api/auth/admin` | PUT | admin cookie；same-origin | `{newPassword}` | 改 scrypt 哈希并轮换 `sessionSecret`（所有旧 token 失效） |
-| `/api/auth/admin` | DELETE | 无 | — | 清 admin cookie；吊销当前 admin 会话 epoch；若带成员 cookie 同时吊销成员会话 |
-| `/api/auth/member` | POST | PIN；10/min | `{memberId, pin}` | 服务端校验；无 PIN 账户返回 `ADMIN_PIN_RESET_REQUIRED`；`ADMIN_PI` 返回 `ADMIN_PASSWORD_REQUIRED`；设置成员 cookie |
+| `/api/auth/admin` | DELETE | 无 | — | 清 admin cookie；吊销 admin 会话 epoch；只有 PI（`ADMIN_PI`，凭管理员密码登录）的成员会话随之结束，其他成员保持登录；返回 `memberSignedOut` |
+| `/api/auth/member` | POST | PIN；每账户 10/min + 每客户端 30/min；连续 5 次错误锁定 15 分钟起、翻倍、上限 24h（`src/lib/loginGuard.ts#attemptMemberLogin`） | `{memberId, pin}` | 服务端校验；锁定 423 + `Retry-After`，审计 `MEMBER_LOCKED` 并邮件通知 PI/系统管理员；错误时返回 `failuresRemaining`；无 PIN 账户 `ADMIN_PIN_RESET_REQUIRED`；`ADMIN_PI` 返回 `ADMIN_PASSWORD_REQUIRED` |
 | `/api/auth/member` | GET | 成员 cookie | — | 当前成员 + revision |
 | `/api/auth/member` | PUT | 成员 cookie；10/min | `{currentPin, nextPin}` | 改 PIN、递增 `sessionVersion` 与 revision、签发新 token |
 | `/api/auth/member` | DELETE | 成员 cookie | — | 递增 `sessionVersion` 与 revision、清 cookie |
-| `/api/auth/member/reset` | POST | admin cookie；same-origin；20/min | `{memberId, newPin}` | 管理员重置 PIN；递增 `sessionVersion` 与 revision；审计 `MEMBER_PIN_RESET` |
-| `/api/auth/register` | POST | 公开；20/hour/IP | 姓名/PIN/邮箱等 | 服务端哈希、分配 STUDENT_RA/AUDITOR_GUEST、设置成员 cookie |
+| `/api/auth/member/reset` | POST | admin cookie；same-origin；20/min | `{memberId, newPin}` | 管理员重置 PIN；递增 `sessionVersion` 与 revision；审计 `MEMBER_PIN_RESET`；同时解除该账号的登录锁定 |
+| `/api/auth/member/lock` | GET / DELETE | admin cookie 或 SYS_ADMIN；DELETE same-origin | DELETE `{memberId}` | 列出登录失败/锁定状态；解除锁定（SYS_ADMIN 不能解锁 PI/管理员）；审计 `MEMBER_UNLOCKED` |
+| `/api/auth/register` | POST | **邀请令牌**（`src/lib/memberInvites.ts#registerWithInvite`）；same-origin；20/hour/client | `{inviteToken, nameZh, nameEn, pin, preferredViews?, defaultView?}` | 角色与邮箱取自邀请、忽略请求体；令牌一次性；无令牌 403 `INVITE_REQUIRED`，过期/已用/撤销 410；设置成员 cookie |
+| `/api/auth/invite` | GET | 公开；30/10min/client | 请求头 `x-invite-token` | 返回邀请预填信息（姓名、邮箱、角色、到期、邀请人），不含令牌 |
+| `/api/auth/invites` | GET / POST / PUT / DELETE | admin cookie 或 SYS_ADMIN；写操作 same-origin、30/hour | POST `{email, nameZh?, nameEn?, role, expiresInDays?}`；PUT/DELETE `{id}` | 签发（邮件发送链接；无邮件通道时把一次性链接返回给签发人）、列表（无令牌）、重发（轮换令牌）、撤销；审计 `MEMBER_INVITED` / `MEMBER_INVITE_REVOKED` |
 | `/api/audit` | GET | admin cookie | `?limit=` | 审计事件倒序；上限 2000 |
 | `/api/calendar/feed.ics` | GET | 成员/管理员 cookie | — | 可见项目/任务的 all-day ICS；`private, no-store` |
 | `/api/projects/[projectId]/snapshot` | GET | 成员/管理员；项目可见；30/min | `?verify=1` | 返回按当前 viewer 过滤后的快照；`viewerFiltered=true` 时 `filteredHash` 对应当前 payload，`hash`/`valid` 始终对应完整 payload |
@@ -407,8 +411,8 @@ src/__tests__/                            // 至少一个 round-trip 测试
 | `/api/notifications/config` | GET | admin cookie | — | 掩码集成状态；`mailFrom`/`digestEmailTo`/`appBaseUrl` 明文，密钥掩码 |
 | `/api/notifications/config` | PUT | admin cookie；same-origin；20/min | webhook/SMTP/Resend 字段 | 原子写 `labflow-integrations.json` |
 | `/api/notifications/event` | POST | 成员/管理员；same-origin；按 actor 限流 | `{type,title,...}` | 外部 Teams/Slack POST；`test` 仅 admin；`appUrl` 必须匹配白名单 |
-| `/api/notifications/digest` | GET | admin cookie 或 `CRON_SECRET`；preview 需 viewer | — | 预览按 viewer 过滤；正式发送用全量；返回 report/outcome |
-| `/api/notifications/digest` | POST | 同上；`previewOnly` 需 viewer | `{previewOnly?}` | 同上 |
+| `/api/notifications/digest` | GET | 仅 `CRON_SECRET`（`Authorization: Bearer` 或 `x-cron-secret` 请求头；不接受 query）；`?preview=1` 需 viewer | — | GET 不会凭 admin cookie 发送（防跨站 GET）；预览按 viewer 过滤 |
+| `/api/notifications/digest` | POST | admin cookie（same-origin）或 `CRON_SECRET` 请求头；`previewOnly` 需 viewer | `{previewOnly?}` | 正式发送用全量；返回 report/outcome |
 
 通知 dispatch 细节：
 
@@ -759,7 +763,7 @@ Dockerfile 要点：`node:20-alpine`；`npm ci`；builder 跑 `prisma generate` 
 权威类型        src/types/index.ts: LabWorkspaceData
 服务端存储      src/lib/store.ts（门面）→ storeCore/storeAuth/workspaceSanitize
 Prisma 映射     src/lib/storeCore.ts + prisma/schema.prisma
-API             src/app/api/{labflow,auth/admin,auth/member,auth/register,audit,calendar,health,notifications/*}
+API             src/app/api/{labflow,auth/admin,auth/member,auth/member/lock,auth/register,auth/invite(s),audit,calendar,health,notifications/*}
 领域纯函数      src/utils/*（rbac/taskOperations/weeklyTodos/...）
 默认种子        src/data/mockData.ts（不是空库）
 CAB 预设        src/data/cabLabPreset.ts（仅测试引用）

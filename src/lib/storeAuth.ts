@@ -10,7 +10,7 @@ import {
   verifyPasswordAsync,
 } from '@/lib/auth';
 import { appendCappedAuditLog, makeAuditEvent } from '@/lib/audit';
-import { hashMemberPin, needsPinRehash, verifyMemberPin } from '@/lib/pinHash';
+import { hashMemberPinAsync, needsPinRehash, verifyMemberPinAsync } from '@/lib/pinHash';
 import {
   type PersistedWorkspaceRecord,
   readRecord,
@@ -49,11 +49,11 @@ export async function authenticateMemberPin(
     if (pin.trim().length > 128) return { ok: false, error: 'INVALID_PIN' };
 
     if (target.pin) {
-      if (!verifyMemberPin(pin, target.pin)) {
+      if (!(await verifyMemberPinAsync(pin, target.pin))) {
         return { ok: false, error: 'INVALID_PIN' };
       }
       if (needsPinRehash(target.pin)) {
-        const upgradedMember: LabMember = { ...target, pin: hashMemberPin(pin) };
+        const upgradedMember: LabMember = { ...target, pin: await hashMemberPinAsync(pin) };
         const nextRevision = rec.revision + 1;
         await writeRecord({
           ...rec,
@@ -113,6 +113,21 @@ export async function authenticateMemberPin(
   });
 }
 
+export const SELF_REGISTRATION_ROLES: ReadonlyArray<LabMember['role']> = [
+  'POSTDOC',
+  'SENIOR_PHD',
+  'PHD_CANDIDATE',
+  'RA',
+  'VISITING_SCHOLAR',
+];
+
+export const MEMBER_NAME_MAX_LENGTH = 80;
+export const MEMBER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Registration is reached only through `registerWithInvite`
+ * (src/lib/memberInvites.ts), which supplies the invite's role and email.
+ */
 export interface RegisterMemberInput {
   nameZh: string;
   nameEn: string;
@@ -133,26 +148,16 @@ export async function registerMember(
     const displayName = nameEn || nameZh;
     const pin = input.pin.trim();
     if (!displayName) return { ok: false, error: 'NAME_REQUIRED' };
-    if (nameZh.length > 80 || nameEn.length > 80) {
+    if (nameZh.length > MEMBER_NAME_MAX_LENGTH || nameEn.length > MEMBER_NAME_MAX_LENGTH) {
       return { ok: false, error: 'NAME_TOO_LONG' };
     }
     if (pin.length < 4) return { ok: false, error: 'PIN_TOO_SHORT' };
     if (pin.length > 128) return { ok: false, error: 'PIN_TOO_LONG' };
     if (input.role === 'PI') return { ok: false, error: 'PI_SELF_REGISTRATION_FORBIDDEN' };
-    const allowedRoles = new Set([
-      'POSTDOC',
-      'SENIOR_PHD',
-      'PHD_CANDIDATE',
-      'RA',
-      'VISITING_SCHOLAR',
-    ]);
-    if (!allowedRoles.has(input.role)) return { ok: false, error: 'INVALID_ROLE' };
+    if (!SELF_REGISTRATION_ROLES.includes(input.role)) return { ok: false, error: 'INVALID_ROLE' };
 
     const email = (input.email || '').trim().toLowerCase();
-    if (
-      email &&
-      (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    ) {
+    if (email && (email.length > 254 || !MEMBER_EMAIL_PATTERN.test(email))) {
       return { ok: false, error: 'INVALID_EMAIL' };
     }
     if (email && rec.data.members.some((member) => member.email.toLowerCase() === email)) {
@@ -194,7 +199,7 @@ export async function registerMember(
       titleEn,
       avatar: generateInitialsAvatar(displayName, id),
       email: email || `${id}@labflow.edu`,
-      pin: hashMemberPin(pin),
+      pin: await hashMemberPinAsync(pin),
       sessionVersion: 1,
       preferredViews: views,
       defaultView:
@@ -220,7 +225,7 @@ export async function registerMember(
           'MEMBER_PIN_SET',
           'member',
           [newMember.id],
-          'Member self-registered',
+          'Member registered from an invite',
           nextRevision
         ),
       ]),
@@ -278,6 +283,7 @@ export async function resetMemberPinAsAdmin(
     const cleanPin = newPin.trim();
     if (cleanPin.length < 4) return { ok: false, error: 'PIN_TOO_SHORT' };
     if (cleanPin.length > 128) return { ok: false, error: 'PIN_TOO_LONG' };
+    const pinHash = await hashMemberPinAsync(cleanPin);
 
     const nextRevision = rec.revision + 1;
     const updated: PersistedWorkspaceRecord = {
@@ -288,7 +294,7 @@ export async function resetMemberPinAsAdmin(
           member.id === memberId
             ? {
                 ...member,
-                pin: hashMemberPin(cleanPin),
+                pin: pinHash,
                 sessionVersion: (member.sessionVersion || 0) + 1,
               }
             : member
@@ -324,11 +330,12 @@ export async function changeMemberPin(
     if (currentPin.length > 128 || nextPin.length > 128) {
       return { ok: false, error: 'PIN_TOO_LONG' };
     }
-    if (target.pin && !verifyMemberPin(currentPin, target.pin)) {
+    if (target.pin && !(await verifyMemberPinAsync(currentPin, target.pin))) {
       return { ok: false, error: 'INVALID_PIN' };
     }
     const cleanNext = nextPin.trim();
     if (cleanNext.length < 4) return { ok: false, error: 'PIN_TOO_SHORT' };
+    const nextHash = await hashMemberPinAsync(cleanNext);
 
     const nextRevision = rec.revision + 1;
     const updated: PersistedWorkspaceRecord = {
@@ -339,7 +346,7 @@ export async function changeMemberPin(
           member.id === memberId
             ? {
                 ...member,
-                pin: hashMemberPin(cleanNext),
+                pin: nextHash,
                 sessionVersion: (member.sessionVersion || 0) + 1,
               }
             : member
@@ -500,5 +507,73 @@ export async function changeAdminPassword(newPassword: string): Promise<void> {
       ]),
     };
     await writeRecord(updated);
+  });
+}
+
+/**
+ * Appends security events (lockouts, invites, unlocks) without bumping the
+ * workspace revision: nothing in LabWorkspaceData changed, so clients must not
+ * see a spurious conflict.
+ */
+export async function appendSecurityAuditEvent(
+  actor: { id: string; name: string; accessRole: string; isAdmin: boolean },
+  action: AuditEvent['action'],
+  entityIds: string[],
+  summary: string
+): Promise<void> {
+  return withStoreLock(async () => {
+    const rec = await readRecord();
+    await writeRecord({
+      ...rec,
+      auditLog: appendCappedAuditLog(rec.auditLog, [
+        makeAuditEvent(actor, action, 'member', entityIds, summary, rec.revision),
+      ]),
+    });
+  });
+}
+
+export interface SecurityContact {
+  id: string;
+  name: string;
+  email: string;
+  accessRole: AccessRole;
+}
+
+/** Members who should hear about security events: the PI and lab system admins. */
+export async function getSecurityContacts(): Promise<SecurityContact[]> {
+  return withStoreLock(async () => {
+    const rec = await readRecord();
+    return rec.data.members
+      .map((member) => ({ member, accessRole: deriveAccessRole(member) }))
+      .filter(({ accessRole }) => accessRole === 'ADMIN_PI' || accessRole === 'SYS_ADMIN')
+      .map(({ member, accessRole }) => ({
+        id: member.id,
+        name: member.nameEn || member.nameZh || member.id,
+        email: (member.email || '').trim(),
+        accessRole,
+      }));
+  });
+}
+
+export async function findMemberSummary(
+  memberId: string
+): Promise<{ id: string; name: string; accessRole: AccessRole } | null> {
+  return withStoreLock(async () => {
+    const rec = await readRecord();
+    const member = findUniqueMember(rec.data.members, memberId);
+    if (!member) return null;
+    return {
+      id: member.id,
+      name: member.nameEn || member.nameZh || member.id,
+      accessRole: deriveAccessRole(member),
+    };
+  });
+}
+
+export async function isEmailRegistered(email: string): Promise<boolean> {
+  const needle = email.trim().toLowerCase();
+  return withStoreLock(async () => {
+    const rec = await readRecord();
+    return rec.data.members.some((member) => (member.email || '').toLowerCase() === needle);
   });
 }

@@ -22,7 +22,7 @@ Before this round, LabFlow treated the browser as the security boundary:
 | Workspace PUT | member/admin session required; same-origin check; 60/min; complete snapshot (tasks/projects/members/venues/resources/weeklyTodos/directRequests/outreachTracks/checklistTemplates + notificationSettings + allowPeerAcceptance); positive `expectedRevision`; rejects any incoming member PIN hash; rejects duplicate top-level entity ids; server authz current→next; hidden-entity ids cannot be reused (server copy wins); stale revision returns 409 before authz |
 | Member auth | `POST /api/auth/member` verifies scrypt-hashed PIN server-side (legacy salted SHA-256 verified once and auto-upgraded; plaintext PINs are rejected), sets HttpOnly `labflow_member_session` 7d with `sessionVersion`; no client-side PIN verify; derived `ADMIN_PI` accounts must use admin password; accounts without a PIN return `ADMIN_PIN_RESET_REQUIRED` |
 | Admin PIN reset | `POST /api/auth/member/reset` (admin session, same-origin, 20/min) sets a new PIN, bumps `sessionVersion` + revision, audits `MEMBER_PIN_RESET`; it is the only activation path for pre-seeded/admin-created accounts without a PIN |
-| First claim | disabled: no-PIN accounts cannot self-claim (no email/invite oracle); admins set the initial PIN. New members still self-register with their own scrypt PIN; `ADMIN_PI` must use the admin password |
+| First claim | disabled: no-PIN accounts cannot self-claim (no email/invite oracle); admins set the initial PIN. New members register only through an invite link (see 2.3); `ADMIN_PI` must use the admin password |
 | PIN change/logout | increments `sessionVersion` and bumps workspace revision; admin password change rotates persisted signing secret and bumps revision |
 | Server-managed fields | `sessionVersion` and PIN hashes rejected on any member create/update via workspace sync; existing PIN hashes are always preserved from the server; timestamps ignored in authz/audit diffs; `acceptedById` is immutable once set and only settable to self on ACCEPTED; reply authors/timestamps immutable |
 | Task/project authz | task create requires a known project (or `proj-general`) plus participant/manager, blocks new `ACCEPTED` for non-admin, arbitrary PI assignment (including general tasks) and unknown PIs; project create requires PROJECT_LEAD + owner + non-PI_ONLY + non-ACCEPTED; ownership/lineage/assets/target URL/visibility changes limited to admin |
@@ -36,7 +36,7 @@ Before this round, LabFlow treated the browser as the security boundary:
 | Conflict | client 3-way `base/local/server` merge + retry (≤3); offline pending backs up local and loads server |
 | Local store | corrupt JSON quarantined as `.corrupt-<ts>` + `LOCAL_STORE_CORRUPT`; no silent demo seed |
 | Secrets | production requires `LABFLOW_SESSION_SECRET` with 64 random hex chars (weak/short/low-diversity rejected); weak/short/placeholder admin passwords trigger a random generated password; compose requires `POSTGRES_PASSWORD`/`LABFLOW_DEFAULT_ADMIN_PASSWORD`/`LABFLOW_SESSION_SECRET`; dev-only admin888 fallback |
-| Rate limit | in-process buckets; `X-Forwarded-For` honored with `LABFLOW_TRUST_PROXY=1` or on known PaaS (Vercel/Render/Fly/Railway/Cloud Run/Azure); live buckets are never evicted, overflow keys share one bucket |
+| Rate limit | in-process buckets; behind a trusted proxy (`LABFLOW_TRUST_PROXY=1` or known PaaS) the client address is the `X-Forwarded-For` entry `LABFLOW_TRUSTED_PROXY_HOPS` (default 1) from the right, never the client-controlled left-most entry; live buckets are never evicted, overflow keys share one bucket |
 
 ## 2.1 Second adversarial round (2026-11-29)
 
@@ -59,6 +59,25 @@ An independent red-team build found one Critical and two High issues in the firs
 | Lint bypasses: `storeCore` import, `globalThis['process']`, empty `if (actor)` check, `if (actor.member) {}`, unreachable assertion | Low | Server-only path list extended; bracket/`as any` process access detected; auth checks require negation/guard or a nullable helper; `if (false) expect(...)` is flagged |
 | Saved views shared one localStorage key across members | Low | Key is namespaced by member id; invalid `viewMode` rows are dropped |
 | Digest GET could be triggered cross-site with the admin cookie; notification actor name was client-supplied | Low | Admin-cookie digest triggers require same-origin; event `actorName` is derived server-side and payload lengths are capped |
+
+## 2.3 Third round: invite-only registration, lockout, request checks (2026-11-29)
+
+| Finding | Severity | Fix |
+| :--- | :--- | :--- |
+| Anyone could self-register and immediately read all tasks/projects, claim resources and post to lab channels | High | Registration requires an invite issued by an admin or system admin (`src/lib/memberInvites.ts`). The email carries a link with a random 256-bit token; only its sha256 is stored; single use; expires (1–30 days, default 7); re-issue rotates it; revoke kills it. Role and email come from the invite, never from the request. The receiver opens a prefilled form and only sets a PIN; the token is removed from the address bar on load. Without an email transport the link is shown once to the issuer to forward. |
+| 4-digit PINs were brute-forceable (10/min per member+IP, no lockout, spoofable `X-Forwarded-For`) | Medium-High | 5 consecutive wrong PINs lock the account for 15 min, doubling per further lock up to 24 h (`src/lib/loginGuard.ts`); the admin password locks after 10 (cap 1 h). Each lock is audited (`MEMBER_LOCKED`/`ADMIN_LOCKED`) and emailed to the PI and system admins (fallback: digest recipients). Members settings show locks and failures; admins (and system admins for non-elevated accounts) can unlock; an admin PIN reset also unlocks. Per-client login cap 30/min. Lock state lives in `.data/labflow-security.json`, so failed logins never rewrite the workspace. PIN hashing moved to async scrypt so guesses do not block the event loop. |
+| Client IP for rate limits came from the client-controlled left-most `X-Forwarded-For` entry | Medium | Right-most `LABFLOW_TRUSTED_PROXY_HOPS` entry (`src/lib/requestSecurity.ts#getClientIp`). |
+| Guest accounts could claim idle resources | Medium | `AUDITOR_GUEST` may not change resources or record movements (`src/lib/authz.ts#authorizeWorkspaceMutation`). |
+| Locking admin also revoked the member session but the UI stayed "signed in"; later saves silently failed | Medium | Admin `DELETE` ends only the admin session (plus the PI's member session, which rides on the admin password) and reports `memberSignedOut`; the client then reloads the member-filtered view. |
+| One rejected save (403/428/401) was resent forever and blocked all later saves | Medium | The client backs up the rejected snapshot (last 3 kept in `labflow_conflict_backup_v1`), reloads the server copy and tells the user. |
+| Digest could be sent by a cross-site GET carrying the admin cookie; cron secret accepted in the query string | Low-Medium | GET only accepts the cron secret in a header; admin-triggered sends must POST. `isSameOriginRequest` also rejects `Sec-Fetch-Site: cross-site/same-site`, so stripped Origin/Referer no longer passes. |
+| `createdAt`/`updatedAt` edits bypassed authz and audit | Low-Medium | Server keeps `createdAt` of existing entities; `updatedAt` moves only when content changed and never into the future (`src/lib/workspaceSanitize.ts#pinServerTimestamps`). |
+| Self-service profile edits were unvalidated (length, email format/uniqueness, remote tracking avatars) | Low-Medium | Same limits as registration; avatars must be inline `data:image/...` under 500 KB. |
+| Owner could edit or reopen an accepted weekly todo while the signer remained | Low | Accepted todos are read-only except to admins; only a reviewer may reopen and must sign as themselves; checklist sync skips accepted items; UI checkbox disabled. |
+| Admin snapshots could plant PIN hashes/`sessionVersion` on new members; SYS_ADMIN could delete a legacy PI without `accessRole` | Low | New members are stored without PIN/session version (activate via reset); delete checks use `deriveAccessRole`. |
+| Sign-out left the lab's data in localStorage | Low | Sign-out clears every cached workspace slice (keeps only language and desktop-notification preference). |
+
+Tests: `src/__tests__/securityHardening.test.ts` (23 cases). Each fix was reverted one at a time and the suite failed every time.
 
 ## 3. Verification
 
@@ -179,7 +198,8 @@ Independent red-team recheck on the first production build (port 3102, fresh tem
 - Production must set strong `LABFLOW_DEFAULT_ADMIN_PASSWORD` and `LABFLOW_SESSION_SECRET` before first start.
 - The persisted `sessionSecret` is authoritative after creation; changing the env var later will not sign out users.
 - Put LabFlow behind HTTPS; member/admin cookies use `Secure` when the request is HTTPS.
-- If behind a reverse proxy, set `LABFLOW_TRUST_PROXY=1` only when the proxy overwrites `X-Forwarded-For`; known PaaS environments (Vercel/Render/Fly/Railway/Cloud Run/Azure) are auto-detected.
+- If behind a reverse proxy, set `LABFLOW_TRUST_PROXY=1` and `LABFLOW_TRUSTED_PROXY_HOPS` to the number of proxies that append to `X-Forwarded-For` (default 1); known PaaS environments (Vercel/Render/Fly/Railway/Cloud Run/Azure) are auto-detected.
+- Invites and login lockouts are stored in `LABFLOW_DATA_DIR/labflow-security.json` (also in Postgres mode); keep that directory on a persistent volume. Configure Resend or SMTP so invites and lockout alerts are emailed; otherwise invite links are shown once to the issuing admin.
 - First claim is disabled: a no-PIN profile returns 403 `ADMIN_PIN_RESET_REQUIRED`; the admin sets the PIN, then the member logs in.
 - Back up `.data/` (local mode) or PostgreSQL + `.data/labflow-integrations.json` (Postgres mode).
 - After pulling the `adminSessionVersion` change in PostgreSQL mode, run `npx prisma db push` once to add the column; the default is `0` and existing admin cookies are invalidated (users must unlock again).

@@ -11,7 +11,9 @@ function escapeText(value: string): string {
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+    // A lone CR is a line break to many parsers; leaving it raw lets a title
+    // start a new ICS property line.
+    .replace(/\r\n|\r|\n/g, '\\n');
 }
 
 function foldLine(line: string): string {
