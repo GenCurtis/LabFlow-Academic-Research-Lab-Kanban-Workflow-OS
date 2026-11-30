@@ -9,12 +9,15 @@
     "build": "next build",
     "start": "next start",
     "start:lan": "next start -H 0.0.0.0",
-    "lint": "next lint && node scripts/lint-policy.mjs",
+    "lint": "next lint --dir src --dir e2e && node scripts/lint-policy.mjs",
     "lint:policy": "node scripts/lint-policy.mjs",
     "agent-map": "node scripts/agent-map.mjs refresh",
     "agent-map:check": "node scripts/agent-map.mjs check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "next build && playwright test",
+    "e2e:nobuild": "playwright test",
+    "e2e:server": "node scripts/e2e-server.mjs",
     "postinstall": "prisma generate",
     "db:push": "prisma db push"
   },
@@ -31,6 +34,7 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",

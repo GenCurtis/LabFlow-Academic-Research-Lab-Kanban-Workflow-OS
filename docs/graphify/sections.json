@@ -5,7 +5,13 @@
     {
       "id": "ui",
       "name": "UI: shell, views, modals, settings tabs",
-      "paths": ["src/components/", "src/app/layout.tsx", "src/app/page.tsx", "src/app/globals.css", "public/"]
+      "paths": [
+        "src/components/",
+        "src/app/layout.tsx",
+        "src/app/page.tsx",
+        "src/app/globals.css",
+        "public/"
+      ]
     },
     {
       "id": "client-state",
@@ -72,7 +78,11 @@
     {
       "id": "tasks",
       "name": "Tasks: logic tree, operations, assets",
-      "paths": ["src/utils/taskLogicTree.ts", "src/utils/taskOperations.ts", "src/utils/assets.ts"]
+      "paths": [
+        "src/utils/taskLogicTree.ts",
+        "src/utils/taskOperations.ts",
+        "src/utils/assets.ts"
+      ]
     },
     {
       "id": "literature-resources",
@@ -88,22 +98,35 @@
     {
       "id": "ai-import",
       "name": "AI document import",
-      "paths": ["src/utils/aiDocumentParser.ts"]
+      "paths": [
+        "src/utils/aiDocumentParser.ts"
+      ]
     },
     {
       "id": "theme",
       "name": "Theme and typography",
-      "paths": ["src/utils/theme.ts", "src/context/ThemeContext.tsx", "src/app/fonts/"]
+      "paths": [
+        "src/utils/theme.ts",
+        "src/context/ThemeContext.tsx",
+        "src/app/fonts/"
+      ]
     },
     {
       "id": "domain-rules",
       "name": "Domain rules: RBAC, weekly todos, templates, requests, i18n, seed data",
-      "paths": ["src/utils/", "src/data/", "src/locales/"]
+      "paths": [
+        "src/utils/",
+        "src/data/",
+        "src/locales/"
+      ]
     },
     {
       "id": "tests",
       "name": "Tests",
-      "paths": ["src/__tests__/"]
+      "paths": [
+        "src/__tests__/",
+        "e2e/"
+      ]
     },
     {
       "id": "tooling",
@@ -124,7 +147,8 @@
         "update.sh",
         "deploy-ubuntu.ps1",
         "Start-LabFlow.ps1",
-        "CABLab_2026_Import_Pack.json"
+        "CABLab_2026_Import_Pack.json",
+        "playwright.config.ts"
       ]
     }
   ]

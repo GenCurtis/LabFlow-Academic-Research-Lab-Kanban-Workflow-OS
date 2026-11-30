@@ -54,7 +54,44 @@ npm run lint
 npm run build
 ```
 
-四项都应通过后再交付。CI（`.github/workflows/docker.yml`）以 Node 20 跑 test/tsc/lint。
+四项都应通过后再交付。CI（`.github/workflows/docker.yml`）以 Node 20 跑 test/tsc/lint，并在 Ubuntu 上跑
+Playwright Chromium 端到端测试（`e2e` 任务）；两者都通过才会构建并推送 Docker 镜像。
+
+改了登录、注册、权限、同步或部署相关代码时，再跑浏览器端到端测试（Playwright，约 15 秒，不消耗模型 token）：
+
+```bash
+npm run e2e            # next build + playwright test
+npm run e2e:nobuild    # 已构建时直接跑
+```
+
+## 驱动真实应用（给 agent）
+
+完整步骤与命令表见 `.claude/skills/run-labflow/SKILL.md`（Claude Code 中为 `/run-labflow`）。
+无头驱动：`node .claude/skills/run-labflow/driver.mjs`，每行一条命令（`admin`、`invite`、`person`、`register`、`ss` …）。
+
+- 启动：`npm run build` 后 `npm run e2e:server`。它按 Docker 的方式跑 standalone 服务器（绑定 `0.0.0.0:3210`），
+  复制静态资源，每次用全新的临时数据目录与本地文件存储，并清掉邮件/Webhook 凭据，测试不会真的发信。
+  管理员：在登录页选 PI 账号（`member-pi`），密码 `E2e-Admin-Pass-2026`（`E2E_ADMIN_PASSWORD` 可改）。
+- **从 `127.0.0.1` 访问，不要只用绑定地址**：服务端按浏览器实际使用的 Host 判断同源，用别的地址访问才能测到这一点。
+  两个不同主机名（`127.0.0.1` 与 `127.0.0.2`）各有一套 cookie，可以在同一个浏览器里扮演两个人。
+- 新手指引会在首次登录约 0.5 秒后弹出并挡住页面。Playwright 测试已在 `e2e/fixtures.ts` 里默认跳过；
+  在真实浏览器里（Browse），登录前先执行下面这段，**每次 goto/reload 之后都要重新执行**：
+
+  ```js
+  await page.evaluate(() => {
+    localStorage.setItem('labflow_onboarding_tour_seen_v1', '1'); // 跳过新手指引
+    if (!document.querySelector('meta[name="darkreader-lock"]')) {  // 让 Dark Reader 停用本页
+      const meta = document.createElement('meta');
+      meta.name = 'darkreader-lock';
+      document.head.appendChild(meta);
+    }
+  });
+  ```
+
+  Dark Reader 会改写配色并往 DOM 注入属性，截图和颜色判断都会失真；`darkreader-lock` 是它支持的站点级停用开关，
+  运行时插入即生效，刷新后需重新插入。
+- 设置面板不是 `role=dialog`；标签页是按钮（如 “Lab Members”“Audit Log”）。用 Browse 时把 snapshot 限定在
+  具体区域（`within` + `find`），整页 snapshot 很费 token。
 
 `npm run lint` 除 ESLint 外还运行 `scripts/lint-policy.mjs`（API 鉴权、客户端/服务端边界、
 测试有效性、文件大小 ratchet、文档里的代码引用）。规则表与红队绕过面见 `docs/LINT_POLICY.md`；不要用注释压规则，

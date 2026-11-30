@@ -242,11 +242,14 @@ export async function unlockLogin(
 ): Promise<boolean> {
   const cleared = await clearLoginGuard(key);
   if (cleared) {
+    const subject = key === ADMIN_GUARD_KEY ? null : await findMemberSummary(key);
     await appendSecurityAuditEvent(
       actor,
       'MEMBER_UNLOCKED',
       key === ADMIN_GUARD_KEY ? [] : [key],
-      key === ADMIN_GUARD_KEY ? 'Admin sign-in lock cleared' : `Login lock cleared for ${key}`
+      key === ADMIN_GUARD_KEY
+        ? 'Admin sign-in lock cleared'
+        : `Login lock cleared for ${subject?.name || key}`
     );
   }
   return cleared;

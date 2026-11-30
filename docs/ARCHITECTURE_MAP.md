@@ -615,6 +615,10 @@ src/__tests__/                            // 至少一个 round-trip 测试
 
 ## 11. 测试地图
 
+浏览器端到端：`e2e/invite-registration.spec.ts`（Playwright，`npm run e2e`）。用 `scripts/e2e-server.mjs` 按 Docker 方式启动
+standalone 服务器（绑定 `0.0.0.0`、从 `127.0.0.1` 访问），走完一份邀请的完整生命周期：签发 → 预填注册 → 重用被拒 →
+连续输错锁定 → 管理员解锁 → 退出后浏览器不留数据。去掉同源修复后它会在第一步失败。
+
 21 个文件，本机 `npm test -- --run` 实跑 **121 个测试全绿**（静态 `expect(` 计数 657；`lintPolicy.test.ts` 的 fixture 字符串会让 `it(` 正则略偏高）。全部 `environment: 'node'`。只有 9 个涉及 store/API 的文件设置临时目录或不连真实 Postgres；纯函数测试不碰 store。
 
 | 文件 | 覆盖 |

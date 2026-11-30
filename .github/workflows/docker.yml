@@ -41,9 +41,50 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+  e2e:
+    name: Browser E2E (Playwright, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # --with-deps also installs Chromium's Ubuntu system libraries (apt).
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # next build + the standalone server bound to 0.0.0.0, reached via 127.0.0.1
+      # (scripts/e2e-server.mjs): invite registration, lockout, sign-out.
+      - name: Run browser end-to-end tests
+        run: npm run e2e
+
+      - name: Upload traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker:
     name: Build & Push Docker Image
-    needs: verify
+    needs: [verify, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

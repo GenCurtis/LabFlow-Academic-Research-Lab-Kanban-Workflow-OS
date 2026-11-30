@@ -83,7 +83,10 @@ export const SettingsModal: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setIsSettingsOpen(false)}
+            aria-label={language === 'zh' ? '关闭设置' : 'Close settings'}
+            title={language === 'zh' ? '关闭设置' : 'Close settings'}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
