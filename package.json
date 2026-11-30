@@ -11,6 +11,8 @@
     "start:lan": "next start -H 0.0.0.0",
     "lint": "next lint && node scripts/lint-policy.mjs",
     "lint:policy": "node scripts/lint-policy.mjs",
+    "agent-map": "node scripts/agent-map.mjs refresh",
+    "agent-map:check": "node scripts/agent-map.mjs check",
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "prisma generate",

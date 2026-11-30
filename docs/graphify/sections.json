@@ -1,47 +1,131 @@
-[
-  {
-    "id": "ui-shell",
-    "name": "UI Shell / Views / Modals",
-    "communities": [0, 16, 25, 32]
-  },
-  {
-    "id": "domain-state",
-    "name": "Domain Rules / Types / UI State",
-    "communities": [1, 8, 37]
-  },
-  {
-    "id": "server-persistence",
-    "name": "Server Persistence / Auth / Integration APIs",
-    "communities": [5, 9, 18, 22, 36]
-  },
-  {
-    "id": "projects-semesters",
-    "name": "Projects / Semester Lineage / Venues / Drag Matrix",
-    "communities": [6, 12, 13, 24]
-  },
-  {
-    "id": "tasks-kanban",
-    "name": "Task Logic Tree / Kanban Cards / Assets",
-    "communities": [11, 17]
-  },
-  {
-    "id": "ai-import",
-    "name": "AI Document Import",
-    "communities": [14]
-  },
-  {
-    "id": "notifications",
-    "name": "Notification Payloads / External Channels",
-    "communities": [7]
-  },
-  {
-    "id": "theme",
-    "name": "Theme / Typography",
-    "communities": [10]
-  },
-  {
-    "id": "build-deploy",
-    "name": "Build / Config / Deployment / CI",
-    "communities": [2, 3, 4, 15, 19, 20, 21, 23, 26, 27, 28, 29, 30, 31, 33, 34, 35]
-  }
-]
+{
+  "notes": "Callflow sections for `npm run agent-map`. Declared by path, never by community id: scripts/agent-map.mjs assigns every community to the section owning most of its nodes (longest matching prefix wins; a trailing '/' means directory). Community names are derived from member files and are not configured anywhere.",
+  "unmappedName": "Unmapped",
+  "sections": [
+    {
+      "id": "ui",
+      "name": "UI: shell, views, modals, settings tabs",
+      "paths": ["src/components/", "src/app/layout.tsx", "src/app/page.tsx", "src/app/globals.css", "public/"]
+    },
+    {
+      "id": "client-state",
+      "name": "Client state: contexts, types, sync/merge",
+      "paths": [
+        "src/context/",
+        "src/types/",
+        "src/utils/workspaceMerge.ts",
+        "src/utils/viewPreferences.ts",
+        "src/utils/desktopNotifications.ts"
+      ]
+    },
+    {
+      "id": "server-auth",
+      "name": "Server auth: sessions, PIN, authz, request security, audit",
+      "paths": [
+        "src/app/api/auth/",
+        "src/app/api/audit/",
+        "src/lib/auth.ts",
+        "src/lib/authz.ts",
+        "src/lib/session.ts",
+        "src/lib/pinHash.ts",
+        "src/lib/storeAuth.ts",
+        "src/lib/requestSecurity.ts",
+        "src/lib/workspaceAccess.ts",
+        "src/lib/audit.ts"
+      ]
+    },
+    {
+      "id": "server-persistence",
+      "name": "Server persistence: store, sanitize, Prisma, workspace API",
+      "paths": [
+        "src/lib/",
+        "src/app/api/",
+        "prisma/"
+      ]
+    },
+    {
+      "id": "notifications",
+      "name": "Notifications: payloads, dispatch, integration secrets",
+      "paths": [
+        "src/lib/notificationDispatcher.ts",
+        "src/lib/integrationStore.ts",
+        "src/utils/notificationPayloads.ts",
+        "src/utils/weeklyDigest.ts",
+        "src/app/api/notifications/"
+      ]
+    },
+    {
+      "id": "projects",
+      "name": "Projects: semesters, analytics, venues, snapshots, iCal",
+      "paths": [
+        "src/utils/semesterLineage.ts",
+        "src/utils/projectAnalytics.ts",
+        "src/utils/outreachTracks.ts",
+        "src/utils/venues.ts",
+        "src/utils/ical.ts",
+        "src/lib/projectSnapshot.ts",
+        "src/lib/projectSnapshots.ts",
+        "src/app/api/projects/",
+        "src/app/api/calendar/"
+      ]
+    },
+    {
+      "id": "tasks",
+      "name": "Tasks: logic tree, operations, assets",
+      "paths": ["src/utils/taskLogicTree.ts", "src/utils/taskOperations.ts", "src/utils/assets.ts"]
+    },
+    {
+      "id": "literature-resources",
+      "name": "Literature and resource ledger",
+      "paths": [
+        "src/utils/literature.ts",
+        "src/utils/bibtex.ts",
+        "src/utils/doi.ts",
+        "src/utils/resourceMovements.ts",
+        "src/app/api/literature/"
+      ]
+    },
+    {
+      "id": "ai-import",
+      "name": "AI document import",
+      "paths": ["src/utils/aiDocumentParser.ts"]
+    },
+    {
+      "id": "theme",
+      "name": "Theme and typography",
+      "paths": ["src/utils/theme.ts", "src/context/ThemeContext.tsx", "src/app/fonts/"]
+    },
+    {
+      "id": "domain-rules",
+      "name": "Domain rules: RBAC, weekly todos, templates, requests, i18n, seed data",
+      "paths": ["src/utils/", "src/data/", "src/locales/"]
+    },
+    {
+      "id": "tests",
+      "name": "Tests",
+      "paths": ["src/__tests__/"]
+    },
+    {
+      "id": "tooling",
+      "name": "Build, config, deploy, CI, repo tooling",
+      "paths": [
+        "scripts/",
+        ".github/",
+        "package.json",
+        "tsconfig.json",
+        "next.config.mjs",
+        "tailwind.config.ts",
+        "postcss.config.mjs",
+        "vitest.config.ts",
+        ".eslintrc.json",
+        "Dockerfile",
+        "docker-compose.yml",
+        "docker-compose.ghcr.yml",
+        "update.sh",
+        "deploy-ubuntu.ps1",
+        "Start-LabFlow.ps1",
+        "CABLab_2026_Import_Pack.json"
+      ]
+    }
+  ]
+}

@@ -739,16 +739,15 @@ Dockerfile 要点：`node:20-alpine`；`npm ci`；builder 跑 `prisma generate` 
 
 | 产物 | 用途 |
 | :--- | :--- |
-| `graphify-out/graph.json` | 964 节点/3299 边；`query/path/explain/affected` 的数据源 |
+| `graphify-out/graph.json` | `query/path/explain/affected` 的数据源（规模见 `GRAPH_REPORT.md`） |
 | `graphify-out/GRAPH_REPORT.md` | 社区、god nodes、知识缺口、建议问题 |
-| `graphify-out/wiki/index.md` | 按社区的文章索引；agent 优先入口 |
+| `graphify-out/wiki/index.md` | 按社区的文章索引 |
 | `graphify-out/graph.html` | 交互式图（浏览器） |
-| `graphify-out/*-callflow.html` | 10 个架构分区 + Mermaid 调用图 |
+| `graphify-out/*-callflow.html` | 按 `docs/graphify/sections.json` 分区的 Mermaid 调用图 |
 | `graphify-out/GRAPH_TREE.html` | 文件/符号可折叠树 |
-| `docs/graphify/labels.json` | 人工社区命名（37 个） |
-| `docs/graphify/sections.json` | callflow 架构分区（9 个 + overview） |
+| `docs/graphify/sections.json` | callflow 分区，**按路径**声明；社区名由成员文件自动生成，不人工维护 |
 
-常用命令与限制见 `docs/GRAPHIFY_AGENT_GUIDE.md`。
+用之前先 `npm run agent-map:check`；过期就 `npm run agent-map`。命令与限制见 `docs/GRAPHIFY_AGENT_GUIDE.md`。
 
 ---
 
@@ -799,11 +798,11 @@ foreach($f in $files){
 
 图谱统计与产物：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
-Get-Content graphify-out\GRAPH_REPORT.md -TotalCount 12
+```bash
+npm run agent-map
+head -12 graphify-out/GRAPH_REPORT.md
 ```
 
 ---
 
-*本文由人工测绘 + `graphify` AST 图谱 + 两个只读探索子代理交叉核对生成。测试数字为静态统计；本机未安装依赖，未执行测试。*
+*本文由人工测绘 + `graphify` AST 图谱 + 只读探索子代理交叉核对生成。文中目录/测试数字是某次快照的静态统计，会过时；以第 17 节命令的实时输出为准。*

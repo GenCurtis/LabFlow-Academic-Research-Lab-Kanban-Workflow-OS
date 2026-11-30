@@ -333,10 +333,11 @@ LabFlow 深度集成了 Progressive Web App (PWA) 协议：
 - [`docs/P1_P2_STATUS.md`](docs/P1_P2_STATUS.md)：功能状态、剩余 P1/P2 与结构性约束。
 - [`docs/GRAPHIFY_AGENT_GUIDE.md`](docs/GRAPHIFY_AGENT_GUIDE.md)：如何用 graphify 查询生成的代码图谱。
 - [`docs/COMPETITIVE_LANDSCAPE.md`](docs/COMPETITIVE_LANDSCAPE.md)：与学术 PM、ELN/LIMS、agent 代码上下文工具的对比与可偷师清单。
-- [`scripts/refresh-agent-map.ps1`](scripts/refresh-agent-map.ps1)：重建 `graphify-out/`（纯 AST，无需 API key）。
+- [`scripts/agent-map.mjs`](scripts/agent-map.mjs)：重建 `graphify-out/`（纯 AST，无需 API key）并检查图谱是否新鲜。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
+```bash
+npm run agent-map:check   # 图谱生成后代码有变化则退出码为 1
+npm run agent-map         # 重建（数秒）；需先 `uv tool install graphifyy`
 graphify query "workspace sync"
 ```
 

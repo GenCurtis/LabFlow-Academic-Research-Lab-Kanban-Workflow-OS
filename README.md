@@ -258,10 +258,11 @@ This repo ships a curated map for AI coding agents (and new maintainers):
 - [`docs/P1_P2_STATUS.md`](docs/P1_P2_STATUS.md) — feature status, remaining P1/P2 work, structural limits.
 - [`docs/GRAPHIFY_AGENT_GUIDE.md`](docs/GRAPHIFY_AGENT_GUIDE.md) — how to query the generated code graph.
 - [`docs/COMPETITIVE_LANDSCAPE.md`](docs/COMPETITIVE_LANDSCAPE.md) — comparison with academic PM, ELN/LIMS, and agent-context tools.
-- [`scripts/refresh-agent-map.ps1`](scripts/refresh-agent-map.ps1) — rebuild `graphify-out/` (code-only AST, no API key).
+- [`scripts/agent-map.mjs`](scripts/agent-map.mjs) — rebuild `graphify-out/` (code-only AST, no API key) and check that it is fresh.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
+```bash
+npm run agent-map:check   # exits 1 if code changed since the graph was built
+npm run agent-map         # rebuild (seconds); requires `uv tool install graphifyy`
 graphify query "workspace sync"
 ```
 

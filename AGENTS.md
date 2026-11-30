@@ -8,12 +8,13 @@
 1. `docs/ARCHITECTURE_MAP.md`：系统边界、数据流、领域模型、文件地图、改动配方、已知陷阱。
 2. `docs/SECURITY_P0.md`：P0 安全模型、已实现控制、验证记录与残留风险。
 3. `docs/P1_P2_STATUS.md`：P1/P2 模块状态、入口、剩余项与结构性约束。
-4. `graphify-out/wiki/index.md`（若已生成）：按社区组织的代码导览，适合快速定位。
-5. 只改一个功能时，用 `graphify query "..."` / `graphify explain "Symbol"` 先定位，再读源码。
+4. 用代码图谱前先 `npm run agent-map:check`：过期图谱会把你带到已搬走的文件；不新鲜就 `npm run agent-map`（数秒）。
+5. 只改一个功能时，用 `graphify explain "Symbol"` / `graphify affected "Type"` 看调用方与引用方；
+   已知名字直接 grep。用法与边界见 `docs/GRAPHIFY_AGENT_GUIDE.md`。
 
 ## 本仓库的五个硬事实
 
-1. **单一状态中心**：`src/context/LabFlowContext.tsx`（约 3.7k 行）持有整个工作区；
+1. **单一状态中心**：`src/context/LabFlowContext.tsx`（约 4k 行）持有整个工作区；
    `LabWorkspaceData`（`src/types/index.ts`）是唯一权威数据形状。
 2. **整库快照同步**：任何领域状态变化都会在 250ms 防抖后 `PUT /api/labflow` 整份工作区；
    请求必须带成员/管理员会话、完整快照与正的 `expectedRevision`；409 时客户端做 base/local/server
@@ -58,8 +59,8 @@ npm run build
 ## 代码图谱
 
 ```bash
-# 刷新（AST，无需 API key）
-powershell -ExecutionPolicy Bypass -File scripts/refresh-agent-map.ps1
+npm run agent-map:check   # 新鲜度检查（逐文件内容哈希）；非 0 表示需要刷新
+npm run agent-map         # 刷新（AST，无需 API key；需先 uv tool install graphifyy）
 
 graphify query "workspace sync"
 graphify path "LabDataProvider" "serializeWorkspace"
@@ -67,5 +68,6 @@ graphify explain "serializeWorkspace"
 graphify affected "TaskItem" --depth 2
 ```
 
-`graphify-out/` 是生成物（已 gitignore）；社区标签与分区在 `docs/graphify/` 中人工维护。
+`graphify-out/` 是生成物（已 gitignore）。社区名由成员文件自动生成；callflow 分区在
+`docs/graphify/sections.json` 里按路径声明。不要手写按社区编号的配置，编号每次重聚类都会变。
 图谱默认是 **code-only AST**，没有 LLM 语义边；不要把它当作运行时调用图或安全分析。
