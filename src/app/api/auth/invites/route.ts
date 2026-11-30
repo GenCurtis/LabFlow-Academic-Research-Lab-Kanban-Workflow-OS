@@ -12,6 +12,7 @@ import {
 import {
   checkRateLimit,
   forbiddenOriginResponse,
+  getRequestOrigin,
   isSameOriginRequest,
   rateLimitResponse,
 } from '@/lib/requestSecurity';
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
   if (!created.ok) {
     return NextResponse.json({ ok: false, error: created.error }, { status: statusFor(created.error) });
   }
-  const delivery = await deliverInvite(created.invite, created.token, req.nextUrl.origin);
+  const delivery = await deliverInvite(created.invite, created.token, getRequestOrigin(req));
   return NextResponse.json({ ok: true, invite: created.invite, delivery });
 }
 
@@ -102,7 +103,7 @@ export async function PUT(req: NextRequest) {
   if (!reissued.ok) {
     return NextResponse.json({ ok: false, error: reissued.error }, { status: statusFor(reissued.error) });
   }
-  const delivery = await deliverInvite(reissued.invite, reissued.token, req.nextUrl.origin);
+  const delivery = await deliverInvite(reissued.invite, reissued.token, getRequestOrigin(req));
   return NextResponse.json({ ok: true, invite: reissued.invite, delivery });
 }
 

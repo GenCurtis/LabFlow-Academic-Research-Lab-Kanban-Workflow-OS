@@ -69,8 +69,8 @@ function trustedProxyHops(): number {
  * so only the right-most `LABFLOW_TRUSTED_PROXY_HOPS` entries are trustworthy.
  * The left-most entry is attacker-controlled and must never key a limiter.
  */
-export function getClientIp(req: NextRequest): string {
-  const trustProxy =
+function isProxyTrusted(): boolean {
+  return (
     process.env.LABFLOW_TRUST_PROXY === '1' ||
     Boolean(
       process.env.VERCEL ||
@@ -79,8 +79,12 @@ export function getClientIp(req: NextRequest): string {
         process.env.RAILWAY_ENVIRONMENT ||
         process.env.K_SERVICE ||
         process.env.WEBSITE_INSTANCE_ID
-    );
-  if (!trustProxy) return 'direct';
+    )
+  );
+}
+
+export function getClientIp(req: NextRequest): string {
+  if (!isProxyTrusted()) return 'direct';
   const forwarded = (req.headers.get('x-forwarded-for') || '')
     .split(',')
     .map((entry) => entry.trim())
@@ -90,6 +94,39 @@ export function getClientIp(req: NextRequest): string {
     return forwarded[index] || 'unknown';
   }
   return req.headers.get('x-real-ip')?.trim() || 'unknown';
+}
+
+function firstHeaderValue(req: NextRequest, name: string): string {
+  return (req.headers.get(name) || '').split(',')[0].trim();
+}
+
+function configuredAppHost(): string {
+  try {
+    return process.env.LABFLOW_APP_URL ? new URL(process.env.LABFLOW_APP_URL).host.toLowerCase() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The origin the browser actually used to reach this server.
+ *
+ * `req.nextUrl` is built from the address the server was started on
+ * (`localhost` under `next start`, `0.0.0.0` in the standalone Docker image),
+ * not from the host the user typed, so it must not be used for links or for
+ * Origin comparisons. The Host header is what the browser targeted; behind a
+ * trusted proxy, X-Forwarded-Host/-Proto carry the public values.
+ */
+export function getRequestOrigin(req: NextRequest): string {
+  const trusted = isProxyTrusted();
+  const host =
+    (trusted && firstHeaderValue(req, 'x-forwarded-host')) ||
+    req.headers.get('host') ||
+    req.nextUrl.host;
+  const proto =
+    (trusted && firstHeaderValue(req, 'x-forwarded-proto')) ||
+    req.nextUrl.protocol.replace(/:$/, '');
+  return `${proto}://${host}`;
 }
 
 export function isSecureRequest(req: NextRequest): boolean {
@@ -116,13 +153,20 @@ export function isSameOriginRequest(req: NextRequest): boolean {
   if (!candidate) return true;
 
   try {
-    const candidateUrl = new URL(candidate);
-    const requestUrl = req.nextUrl;
-    if (candidateUrl.origin !== requestUrl.origin) return false;
-    if (origin) return true;
-
-    // Referer is allowed only for same-origin navigation/subresources.
-    return candidateUrl.origin === requestUrl.origin;
+    // Compare hosts (name and port): a cross-site page cannot make the
+    // victim's browser send our Host header with its own Origin. The scheme is
+    // not compared so TLS terminated at an untrusted-by-config proxy still works.
+    const allowedHosts = new Set(
+      [
+        req.headers.get('host'),
+        req.nextUrl.host,
+        isProxyTrusted() ? firstHeaderValue(req, 'x-forwarded-host') : '',
+        configuredAppHost(),
+      ]
+        .filter((value): value is string => Boolean(value))
+        .map((value) => value.toLowerCase())
+    );
+    return allowedHosts.has(new URL(candidate).host.toLowerCase());
   } catch {
     return false;
   }

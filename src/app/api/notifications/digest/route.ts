@@ -7,7 +7,7 @@ import { getPublicWorkspaceState, isAdminSessionValid } from '@/lib/store';
 import { getRequestActor } from '@/lib/session';
 import { filterWorkspaceForViewer, type Viewer } from '@/lib/workspaceAccess';
 import { buildWorkspaceDigestReport } from '@/utils/notificationPayloads';
-import { isSameOriginRequest } from '@/lib/requestSecurity';
+import { getRequestOrigin, isSameOriginRequest } from '@/lib/requestSecurity';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
       const report = buildWorkspaceDigestReport(
         filterWorkspaceForViewer(workspace, viewer),
         {
-          appUrl: secrets.appBaseUrl || req.nextUrl.origin,
+          appUrl: secrets.appBaseUrl || getRequestOrigin(req),
           extraRecipients: actor.isAdmin ? secrets.digestEmailTo : [],
         }
       );
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest) {
 
     const { report, outcome } = await dispatchWorkspaceDigest({
       workspace,
-      appUrlOverride: secrets.appBaseUrl || req.nextUrl.origin,
+      appUrlOverride: secrets.appBaseUrl || getRequestOrigin(req),
       secretsOverride: secrets,
     });
 
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
       const report = buildWorkspaceDigestReport(
         filterWorkspaceForViewer(workspace, viewer),
         {
-          appUrl: secrets.appBaseUrl || req.nextUrl.origin,
+          appUrl: secrets.appBaseUrl || getRequestOrigin(req),
           extraRecipients: actor.isAdmin ? secrets.digestEmailTo : [],
         }
       );
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
 
     const { report, outcome } = await dispatchWorkspaceDigest({
       workspace,
-      appUrlOverride: secrets.appBaseUrl || req.nextUrl.origin,
+      appUrlOverride: secrets.appBaseUrl || getRequestOrigin(req),
       secretsOverride: secrets,
     });
 

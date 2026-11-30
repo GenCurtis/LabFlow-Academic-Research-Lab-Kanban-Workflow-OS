@@ -41,7 +41,7 @@ import {
   lockDurationMs,
   MEMBER_LOCKOUT_POLICY,
 } from '@/lib/loginGuard';
-import { getClientIp, isSameOriginRequest } from '@/lib/requestSecurity';
+import { getClientIp, getRequestOrigin, isSameOriginRequest } from '@/lib/requestSecurity';
 import { actorFromMember, authorizeWorkspaceMutation } from '@/lib/authz';
 import { hashMemberPinAsync, verifyMemberPin, verifyMemberPinAsync } from '@/lib/pinHash';
 import { buildIcsCalendar } from '@/utils/ical';
@@ -383,6 +383,35 @@ describe('security hardening: invites, lockout, request checks, authz', () => {
       expect(withSite('same-origin')).toBe(true);
       expect(withSite('none')).toBe(true);
       expect(withSite()).toBe(true);
+    });
+
+    it('judges same-origin by the host the browser used, not the address the server bound to', () => {
+      // Standalone/Docker builds see every request as http://0.0.0.0:3000.
+      const bound = (headers: Record<string, string>) =>
+        new NextRequest('http://0.0.0.0:3000/api/x', { headers });
+      expect(
+        isSameOriginRequest(bound({ host: 'lab.example.edu', origin: 'https://lab.example.edu', 'sec-fetch-site': 'same-origin' }))
+      ).toBe(true);
+      expect(isSameOriginRequest(bound({ host: 'lab.example.edu', origin: 'https://evil.example' }))).toBe(false);
+      expect(getRequestOrigin(bound({ host: 'lab.example.edu' }))).toBe('http://lab.example.edu');
+
+      const proxied = {
+        host: 'labflow:3000',
+        'x-forwarded-host': 'lab.example.edu',
+        'x-forwarded-proto': 'https',
+        origin: 'https://lab.example.edu',
+      };
+      const prevTrust = process.env.LABFLOW_TRUST_PROXY;
+      try {
+        delete process.env.LABFLOW_TRUST_PROXY;
+        expect(isSameOriginRequest(bound(proxied))).toBe(false);
+        process.env.LABFLOW_TRUST_PROXY = '1';
+        expect(isSameOriginRequest(bound(proxied))).toBe(true);
+        expect(getRequestOrigin(bound(proxied))).toBe('https://lab.example.edu');
+      } finally {
+        if (prevTrust === undefined) delete process.env.LABFLOW_TRUST_PROXY;
+        else process.env.LABFLOW_TRUST_PROXY = prevTrust;
+      }
     });
 
     it('never sends the digest from a GET carrying an admin cookie or a query-string secret', async () => {

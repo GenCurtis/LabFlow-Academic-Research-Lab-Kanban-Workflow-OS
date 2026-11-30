@@ -8,6 +8,7 @@ import {
 import {
   checkRateLimit,
   forbiddenOriginResponse,
+  getRequestOrigin,
   isSameOriginRequest,
   rateLimitResponse,
 } from '@/lib/requestSecurity';
@@ -57,8 +58,10 @@ export async function POST(req: NextRequest) {
       try {
         const requested = new URL(body.appUrl);
         const allowed = process.env.LABFLOW_APP_URL;
-        const allowedOrigin = allowed ? new URL(allowed).origin : req.nextUrl.origin;
-        if (requested.origin !== allowedOrigin) {
+        // Host comparison: behind a TLS proxy the server may see http while
+        // the browser (and the link) use https.
+        const allowedHost = new URL(allowed || getRequestOrigin(req)).host;
+        if (requested.host !== allowedHost) {
           return NextResponse.json({ error: 'Notification appUrl is not allowed' }, { status: 400 });
         }
       } catch {
@@ -67,7 +70,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { data: workspace } = await getPublicWorkspaceState();
-    const requestOrigin = req.nextUrl.origin;
+    const requestOrigin = getRequestOrigin(req);
     const actorName = actor.isAdmin
       ? 'Admin'
       : actor.member?.nameEn || actor.member?.nameZh || 'Member';
