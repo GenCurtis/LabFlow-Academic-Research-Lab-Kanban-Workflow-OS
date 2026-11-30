@@ -341,6 +341,8 @@ npm run agent-map         # 重建（数秒）；需先 `uv tool install graphif
 graphify query "workspace sync"
 ```
 
+文档与代码注释一律用 `path#Symbol`（如 `src/lib/storeCore.ts#saveWorkspaceData`）指代代码，不写行号；`npm run lint` 会校验每一处引用。
+
 ## 🏛️ 技术栈 (Technology Stack)
 
 - **核心框架**: [Next.js 14](https://nextjs.org/) (React 18, App Router)

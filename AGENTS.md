@@ -37,6 +37,9 @@
 - 新增视图要改：`ViewMode` → `UIContext` → `MainApp` 的 switch → `Header` 导航 → 组件 → 翻译。
 - 破坏性操作（清空、重置、改密码）必须先确认；已有 `requireAdminAuth` 模式可复用。
 - 不要把服务端专属模块（`fs`、`prisma`）导入客户端组件。
+- 在文档或代码注释里指代代码时写 `path#Symbol`（如 `src/lib/storeCore.ts#saveWorkspaceData`），
+  **不要写行号**（`文件:行`、`#L…`、“第 N 行”都会被 lint 拒绝）。lint 会检查路径存在、符号确实在该文件声明，
+  所以符号搬家后引用会直接报错而不是悄悄失效。
 
 ## 验证
 
@@ -49,11 +52,10 @@ npm run lint
 npm run build
 ```
 
-当前工作副本已安装依赖；最近一次 `npx tsc --noEmit`、`npm run lint`、`npm run build` 通过，
-`npm test -- --run` 为 21 文件 / 121 测试全绿。CI（`.github/workflows/docker.yml`）以 Node 20 跑 test/tsc/lint。
+四项都应通过后再交付。CI（`.github/workflows/docker.yml`）以 Node 20 跑 test/tsc/lint。
 
 `npm run lint` 除 ESLint 外还运行 `scripts/lint-policy.mjs`（API 鉴权、客户端/服务端边界、
-测试有效性、文件大小 ratchet）。规则表与红队绕过面见 `docs/LINT_POLICY.md`；不要用注释压规则，
+测试有效性、文件大小 ratchet、文档里的代码引用）。规则表与红队绕过面见 `docs/LINT_POLICY.md`；不要用注释压规则，
 先加 fixture 再改规则。
 
 ## 代码图谱

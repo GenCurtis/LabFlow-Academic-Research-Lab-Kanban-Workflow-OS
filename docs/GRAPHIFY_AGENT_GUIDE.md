@@ -116,6 +116,7 @@ AST 图只有静态 import/reference/call，结果要再用 grep 交叉确认。
 [ ] grep 全库确认调用方与测试（图谱不含运行时/动态调用）
 [ ] 改代码 + 类型 / 清洗 / 映射 / 测试
 [ ] npm test / npx tsc --noEmit / npm run lint
+[ ] 在文档或注释里引用代码时写 `path#Symbol`，不写行号（lint 会校验）
 ```
 
 ---

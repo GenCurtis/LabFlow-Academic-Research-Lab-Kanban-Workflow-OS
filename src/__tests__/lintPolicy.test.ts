@@ -330,3 +330,64 @@ describe('policy lint is not trivially green', () => {
     expect(lintRepository({ root })).toEqual([]);
   });
 });
+
+type Violation = { file: string; line: number; rule: string; message: string };
+
+describe('code references in prose', () => {
+  const source = `
+    export async function saveWorkspaceData() {}
+    export const preserveMemberPins = () => null;
+    export interface WorkspaceRecord { revision: number }
+  `;
+
+  it('rejects line numbers in docs and comments, and stale paths or symbols', async () => {
+    const root = await makeRepo({
+      'src/utils/workspace.ts': source,
+      'src/lib/storeAuth.ts': `
+        // Session revocation, see workspace.ts:120 for the write path.
+        import { saveWorkspaceData } from '../utils/workspace';
+        export function revoke() { return saveWorkspaceData(); }
+      `,
+      'src/lib/url.ts': `
+        // Docs live at https://example.org/a.ts and are not a line reference.
+        export const docs = 'https://example.org/a.ts:80';
+      `,
+      'docs/colon.md': 'Save path: `src/utils/workspace.ts:878`.\n',
+      'docs/anchor.md': 'See [save](src/utils/workspace.ts#L878).\n',
+      'docs/range.md': 'The hydrate effect (`LabFlowContext.tsx` L570-L756).\n',
+      'docs/paren.md': 'Read mapping falls back (`:663`).\n',
+      'docs/zh.md': '见 workspace.ts 第 878 行。\n',
+      'docs/missing-symbol.md': 'Moved: `src/utils/workspace.ts#writePostgresRecord`.\n',
+      'docs/mention-only.md': 'Not declared there: `src/lib/storeAuth.ts#saveWorkspaceData`.\n',
+      'docs/missing-file.md': 'Old facade: `src/lib/store.ts#saveWorkspaceData` and `scripts/gone.ps1`.\n',
+    });
+    const violations = lintRepository({ root }) as Violation[];
+    const hit = (file: string, rule: string) =>
+      violations.some((violation) => violation.file === file && violation.rule === rule);
+
+    for (const file of ['docs/colon.md', 'docs/anchor.md', 'docs/range.md', 'docs/paren.md', 'docs/zh.md']) {
+      expect(hit(file, 'doc-line-reference'), file).toBe(true);
+    }
+    expect(hit('src/lib/storeAuth.ts', 'doc-line-reference')).toBe(true);
+    expect(hit('src/lib/url.ts', 'doc-line-reference')).toBe(false);
+    expect(hit('docs/missing-symbol.md', 'doc-symbol-reference')).toBe(true);
+    expect(hit('docs/mention-only.md', 'doc-symbol-reference')).toBe(true);
+    expect(
+      violations.filter((violation) => violation.file === 'docs/missing-file.md').map((v) => v.rule).sort()
+    ).toEqual(['doc-path-reference', 'doc-symbol-reference']);
+  });
+
+  it('accepts path#Symbol references, plain paths and prose numbers', async () => {
+    const root = await makeRepo({
+      'src/utils/workspace.ts': source,
+      'docs/ok.md': [
+        '# Save path',
+        '`src/utils/workspace.ts#saveWorkspaceData` keeps PINs via `src/utils/workspace.ts#preserveMemberPins`.',
+        'The record type is `src/utils/workspace.ts#WorkspaceRecord`; directory `src/lib/` holds the server code.',
+        'Docs, PDFs and images (docs/PDF/图片) are not indexed. 21 files / 121 tests pass; files over 1000 lines fail.',
+        'Same-section links like [above](docs/ok.md#save-path) are fine.',
+      ].join('\n'),
+    });
+    expect(lintRepository({ root })).toEqual([]);
+  });
+});

@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import ts from 'typescript';
+import { checkDocReferences } from './lint-doc-references.mjs';
 
 const SERVER_ONLY_NODE_MODULES = new Set(['fs', 'crypto']);
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -1027,6 +1028,7 @@ export function lintRepository(options = {}) {
   checkApiAuth(root, baseline, violations);
   checkTests(root, violations);
   checkFileSizes(root, baseline, violations);
+  checkDocReferences(root, violations);
 
   return violations;
 }

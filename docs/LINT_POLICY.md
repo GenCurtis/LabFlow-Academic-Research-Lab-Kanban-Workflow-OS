@@ -36,6 +36,17 @@
 | `file-size-ratchet` | 新文件 ≤1000 行；已超限文件只允许基线 +50 行 | 防止单文件继续膨胀 | `Big.ts` |
 | `file-byte-ratchet` | 新文件 ≤150KB；已超限文件只允许基线 +10% | 防止用压缩/单行绕过行数限制 | `Minified.ts` |
 | `expired-allowlist` | 公开 mutation 例外必须有 `expires`，过期即失败 | 例外不会永久化 | `scripts/lint-allowlist.json` |
+| `doc-line-reference` | 所有 Markdown 与 `src/`、`scripts/` 的代码注释里，不得用行号指代代码：`文件:行`、`#L行`、`L起-L止`、`(:行)`、`第 N 行`、`line N` | 行号在上方任何一次编辑后就漂移，且没有任何东西会发现；agent 照着旧行号读会读错代码 | `colon.md`、`anchor.md`、`range.md`、`paren.md`、`zh.md`；注释 fixture |
+| `doc-symbol-reference` | `path#Symbol` 中的文件必须存在，且该文件（按 TS AST）**声明**了 Symbol；只是 import/调用不算 | 让引用可验证：符号搬家/改名时引用立即失败，并逼着引用指向定义处而不是转发门面 | `missing-symbol.md`、`mention-only.md`、`missing-file.md` |
+| `doc-path-reference` | 文档里写出的 `src/`、`scripts/`、`prisma/`、`docs/`、`public/`、`.github/` 下的文件路径必须存在 | 删除/搬家文件后，文档不能继续指向不存在的位置 | `missing-file.md` |
+
+### 2.1 怎么引用代码
+
+- 指向具体代码：`src/lib/storeCore.ts#saveWorkspaceData`（文件 + 该文件里声明的符号）。函数内部的局部常量也算声明，
+  例如 `src/context/LabFlowContext.tsx#hydrate`。
+- 指向整个文件：直接写路径 `src/lib/authz.ts`。
+- 需要更细的位置：写清“`saveWorkspaceData` 里写入前的 revision 检查”这类语义描述，而不是行号。
+- 门面文件（如 `src/lib/store.ts` 只做 `export *`）不声明符号，引用要指向真正定义它的文件。
 
 ## 3. 例外规则
 
@@ -66,5 +77,9 @@
 - `unreachable-assertion` 只识别字面量 `false`/`0` 条件，不识别常量折叠或环境变量导致的不可达。
 - `Reflect.construct(Function, ...)` 等间接构造未覆盖；ESLint `no-new-func` + review 兜底。
 - `admin888` 通过字符串拼接构造不会被发现；当前靠禁止客户端出现该字面量 + API 层弱密码拒绝。
-- `Reflect.construct(Function, ...)` 等间接构造未覆盖（见上）。
+- `doc-line-reference` 是模式匹配：像 “第三行” 这样不含数字的写法、或把行号写进图片/表格截图都抓不到；
+  代码里的字符串（非注释）不检查。
+- `doc-symbol-reference` 只校验“该文件声明了这个名字”，不区分同名的局部变量与导出函数。
+- `doc-path-reference` 只校验带扩展名的文件路径；目录路径和不带仓库前缀的短路径（如 `utils/rbac.ts`）不校验，
+  建议写完整路径以获得校验。
 - 文件大小基线是“防增长”，不是“拆分完成”；超限文件仍需后续拆模块。

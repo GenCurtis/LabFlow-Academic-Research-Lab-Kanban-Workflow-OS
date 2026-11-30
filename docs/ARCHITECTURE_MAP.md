@@ -78,11 +78,11 @@ flowchart LR
 src/app/layout.tsx
   └─ <html> + local Geist fonts + <PWARegister />
      └─ src/app/page.tsx ('use client')
-        └─ <LabFlowProvider>                    // src/context/LabFlowContext.tsx:3939
-           ├─ <ThemeProvider>                   // src/context/ThemeContext.tsx:56
-           ├─ <UIProvider>                      // src/context/UIContext.tsx:131
-           └─ <LabDataProvider>                 // src/context/LabFlowContext.tsx:389
-              └─ <MainApp />                    // src/components/MainApp.tsx:33
+        └─ <LabFlowProvider>                    // src/context/LabFlowContext.tsx#LabFlowProvider
+           ├─ <ThemeProvider>                   // src/context/ThemeContext.tsx#ThemeProvider
+           ├─ <UIProvider>                      // src/context/UIContext.tsx#UIProvider
+           └─ <LabDataProvider>                 // src/context/LabFlowContext.tsx#LabDataProvider
+              └─ <MainApp />                    // src/components/MainApp.tsx#MainApp
                  ├─ !isHydrated        → splash
                  ├─ !isAuthenticated   → <AccountGate /> + modals + toasts
                  └─ authenticated      → <Header />
@@ -103,7 +103,7 @@ src/app/layout.tsx
 | `requests` | `RequestsView` | 1-on-1 请求 inbox/sent/public |
 | `meeting` | `GroupMeetingView` | 组会主持台 + 计时器 + 纪要 |
 
-`TaskDetailDrawer` 仅在非 `kanban` 且非 `requests` 时挂载（`MainApp.tsx:107`），但抽屉自身也检查 `viewMode === 'kanban'`（`TaskDetailDrawer.tsx:96`）——双重门禁。
+`TaskDetailDrawer` 仅在非 `kanban` 且非 `requests` 时挂载（`src/components/MainApp.tsx#MainApp`），但抽屉自身也检查 `viewMode === 'kanban'`（`src/components/TaskDetailDrawer.tsx#TaskDetailDrawer`）——双重门禁。
 
 ### 2.2 账户门禁
 
@@ -119,7 +119,7 @@ src/app/layout.tsx
 
 ### 3.1 权威数据形状
 
-`LabWorkspaceData`（`src/types/index.ts:425-438`）：
+`LabWorkspaceData`（`src/types/index.ts#LabWorkspaceData`）：
 
 ```ts
 interface LabWorkspaceData {
@@ -140,9 +140,9 @@ interface LabWorkspaceData {
 }
 ```
 
-持久化记录额外带 `adminPasswordHash`、`sessionSecret`、`revision`、`updatedAt`（`src/lib/store.ts:70-76`）。
+持久化记录额外带 `adminPasswordHash`、`sessionSecret`、`revision`、`updatedAt`（`src/lib/storeCore.ts#PersistedWorkspaceRecord`）。
 
-### 3.2 首屏 hydration（`LabFlowContext.tsx:516-670`)
+### 3.2 首屏 hydration（`src/context/LabFlowContext.tsx#hydrate`）
 
 1. 清掉旧版明文凭据 key（`labflow_admin_password_v3`、`labflow_admin_unlocked_v3`）。
 2. 从 `localStorage` 逐片读取缓存：stages/tasks/projects/members/venues/resources/resourceMovements/weeklyTodos/directRequests/allowPeerAcceptance/outreachTracks/checklistTemplates/notificationSettings/desktopNotify。
@@ -155,13 +155,13 @@ interface LabWorkspaceData {
 6. 请求失败：进入 `offline`，用缓存成员恢复离线会话；仍无匹配则回 AccountGate。
 7. 最终 `setIsHydrated(true)`。
 
-### 3.3 变更 → 缓存 → 同步（`LabFlowContext.tsx:827-900`）
+### 3.3 变更 → 缓存 → 同步（`src/context/LabFlowContext.tsx#flushWorkspaceToServer`）
 
 任何领域依赖变化都会触发该 effect：
 
 ```text
 state change
-  → 把每个 slice 写回 localStorage（key 见 CACHE_KEYS, :336-355）
+  → 把每个 slice 写回 localStorage（key 见 `src/context/LabFlowContext.tsx#CACHE_KEYS`）
   → serializeWorkspace(latestWorkspaceRef.current)
   → 与 lastSyncedSerializedRef 比较
       ├─ 相同：清 pending / 清错误 / 标记 synced
@@ -169,7 +169,7 @@ state change
                → clearTimeout + setTimeout(flushWorkspaceToServer, 250ms)
 ```
 
-`flushWorkspaceToServer`（`:684-820`）：
+`src/context/LabFlowContext.tsx#flushWorkspaceToServer`：
 
 | 情况 | 行为 |
 | :--- | :--- |
@@ -181,11 +181,11 @@ state change
 | 网络异常 | 同上 |
 | 手动重试 | `retryServerSync()` → `flushWorkspaceToServer({manual:true})` |
 
-页面隐藏/关闭时还有一次 `keepalive` 兜底 PUT（`:903-937`），`body.length < 60_000` 才带 `keepalive`（`:921`）。注意这里用的是 UTF-16 code units，不是字节数；中文/emoji 较多时实际字节会更大。
+页面隐藏/关闭时还有一次 `keepalive` 兜底 PUT（`src/context/LabFlowContext.tsx#flushPendingBeforeLeave`），`body.length < 60_000` 才带 `keepalive`。注意这里用的是 UTF-16 code units，不是字节数；中文/emoji 较多时实际字节会更大。
 
 若 hydration 时发现 `PENDING_OFFLINE_SYNC`：把缓存切片写入 `labflow_conflict_backup_v1`，加载服务器快照并清 pending；**不会**把陈旧离线编辑自动 rebase 后覆盖服务器。
 
-### 3.4 服务端保存（`src/lib/store.ts:777-812`）
+### 3.4 服务端保存（`src/lib/storeCore.ts#saveWorkspaceData`）
 
 ```text
 saveWorkspaceData(nextData, expectedRevision, actor)
@@ -210,7 +210,7 @@ saveWorkspaceData(nextData, expectedRevision, actor)
 - **409 三方合并**：客户端用 `base/local/server` 合并，冲突保留本地并重试；不再无条件丢弃本地。离线 pending 只做备份 + 服务器优先，不自动 rebase。
 - **审计**：每次保存按集合生成审计事件，追加到 `auditLog`（上限 5000）；PIN 变更与共享设置单独记录；审计不写入 PIN 哈希。
 - **本地文件**：写临时文件 + `rename`，进程内 Promise 链串行化（`withStoreLock`）；非 ENOENT 损坏会 quarantine 为 `.corrupt-<ts>` 并抛 `LOCAL_STORE_CORRUPT`，不再静默重建演示种子。
-- **Postgres**：单事务内 `deleteMany` 所有业务表，再 `createMany` 全量重建（`store.ts:325-332`）。
+- **Postgres**：单事务内 `deleteMany` 所有业务表，再 `createMany` 全量重建（`src/lib/storeCore.ts#writePostgresRecord`）。
 
 ---
 
@@ -272,19 +272,19 @@ saveWorkspaceData(nextData, expectedRevision, actor)
 
 | 规则 | 位置 |
 | :--- | :--- |
-| `moveTaskToStage` 进入 `ACCEPTED` → `progress=100`、`completedAt=now`；离开 → 清 `completedAt` | `utils/taskOperations.ts:75-112` |
-| 同阶段拖拽重排保持隐藏任务相对顺序 | `utils/taskOperations.ts:17-70` |
-| 可见性：PUBLIC 全员；TEAM_ONLY 排除访客，SYS_ADMIN 全见，作者/项目 lead 可见；PI_ONLY 仅 lead/pi | `utils/rbac.ts:78-120` |
-| 编辑：ADMIN 全权；SYS_ADMIN 不能编辑 PI_ONLY（除非本人）；PROJECT_LEAD 限本人/项目；STUDENT_RA 仅本人 | `utils/rbac.ts:122-149` |
-| 删除：ADMIN 全权；SYS_ADMIN 不能删 PI_ONLY（除非本人）；PROJECT_LEAD 仅本人任务 | `utils/rbac.ts:151-165` |
-| ACCEPTED 仅 ADMIN/SYS_ADMIN/PROJECT_LEAD 可推进 | `utils/rbac.ts:167-180` |
+| `moveTaskToStage` 进入 `ACCEPTED` → `progress=100`、`completedAt=now`；离开 → 清 `completedAt` | `src/utils/taskOperations.ts#moveTaskToStage` |
+| 同阶段拖拽重排保持隐藏任务相对顺序 | `src/utils/taskOperations.ts#reorderStageTasks` |
+| 可见性：PUBLIC 全员；TEAM_ONLY 排除访客，SYS_ADMIN 全见，作者/项目 lead 可见；PI_ONLY 仅 lead/pi | `src/utils/rbac.ts#canViewTask` |
+| 编辑：ADMIN 全权；SYS_ADMIN 不能编辑 PI_ONLY（除非本人）；PROJECT_LEAD 限本人/项目；STUDENT_RA 仅本人 | `src/utils/rbac.ts#canEditTask` |
+| 删除：ADMIN 全权；SYS_ADMIN 不能删 PI_ONLY（除非本人）；PROJECT_LEAD 仅本人任务 | `src/utils/rbac.ts#canDeleteTask` |
+| ACCEPTED 仅 ADMIN/SYS_ADMIN/PROJECT_LEAD 可推进 | `src/utils/rbac.ts#canAdvanceToStage` |
 | 周待办去重分三条路径：手动添加不去重；从任务 checklist 注入按 member+week+taskId+checklistItemId 去重；批量指派按 member+week+title 去重。勾选会反算任务 checklist 进度（reviewer 无权编辑任务时跳过，避免 403） | `LabFlowContext.tsx`；`utils/weeklyTodos.ts` |
 | 周待办验收：owner 不能自验收；manager/PROJECT_LEAD/项目 lead 或 `allowPeerAcceptance` 可验收；reviewer 不能管理同级/更高级角色的待办（PROJECT_LEAD 不能验收 PI/SYS_ADMIN/PROJECT_LEAD 的待办）；peer 只能改 acceptance/done/notes；任务负责人可同步 title | `lib/authz.ts` |
 | 1-on-1 PRIVATE 仅收发双方；PUBLIC 在 MINE 仅参与者、PUBLIC_LAB 全员 | `utils/directRequests.ts` |
-| 反向 DDL 默认 T-45/30/14/3 里程碑；≤7 天 URGENT；首任务 progress 30 | `utils/venues.ts` + `taskOperations.ts:117-210` |
+| 反向 DDL 默认 T-45/30/14/3 里程碑；≤7 天 URGENT；首任务 progress 30 | `src/utils/venues.ts` + `src/utils/taskOperations.ts#buildReverseDDLPipeline` |
 
 > **ACCEPTED 语义只在 `moveTaskToStage` 中成立**：直接 `updateTask({ stage: 'ACCEPTED' })`
-> 只设 `completedAt`，不会把 `progress` 设为 100（`LabFlowContext.tsx:2937-2967`）。
+> 只设 `completedAt`，不会把 `progress` 设为 100（`src/context/LabFlowContext.tsx#updateTask`）。
 > `KanbanCardInlineEditor` 改阶段会先 `updateTask`，stage 变化时再调用 `moveTask`；
 > `TaskDetailDrawer` 只调用 `updateTask`，不调用 `moveTask`。所以从 Drawer 直接把 stage
 > 改成 ACCEPTED 时，progress 不会自动变 100 —— “ACCEPTED 一定 100%”不能作为全局不变量。
@@ -317,7 +317,7 @@ saveWorkspaceData(nextData, expectedRevision, actor)
 - 没有 `AuditLog`、`NotificationLog`、`Session`、`IntegrationSecret` 表。
 - 没有 migrations 目录；容器启动用 `prisma db push --skip-generate`。
 - `Task.startDate` 是 `String`，`Project.submissionDeadline` 是 `DateTime`；读写时做字符串/Date 转换。
-- **读映射有损**：`deadline` 为 null 时读回“今天”（`store.ts:670`）；`projectId` 为 null 时读回硬编码 `'proj-general'`（`:663`）；重复邮箱在写入时会被改名（`:364-374`）。round-trip 测试不能假设绝对对称。
+- **读映射有损**：`deadline` 为 null 时读回“今天”、`projectId` 为 null 时读回硬编码 `'proj-general'`（均在 `src/lib/storeCore.ts#readPostgresRecord`）；重复邮箱在写入时会被改名（`src/lib/storeCore.ts#writePostgresRecord` 的 `usedEmails`）。round-trip 测试不能假设绝对对称。
 - `User` 有 7 条关系：membership、ledProjects、piProjects、assignedTasks、piTasks、escalatedBlockers、blockerLogs。
 
 ### 5.3 新增字段的完整链路
@@ -352,8 +352,8 @@ src/__tests__/                            // 至少一个 round-trip 测试
 
 | 项目 | 实现 |
 | :--- | :--- |
-| 密码哈希 | `scrypt`，`scrypt$salt$hex`（`src/lib/auth.ts:6-23`） |
-| Token | `expiresAtMs.HMAC-SHA256(payload)`（`auth.ts:29-55`） |
+| 密码哈希 | `scrypt`，`scrypt$salt$hex`（`src/lib/auth.ts#hashPassword` / `src/lib/auth.ts#verifyPassword`） |
+| Token | `expiresAtMs.HMAC-SHA256(payload)`（`src/lib/auth.ts#signAdminToken` / `src/lib/auth.ts#signMemberToken`） |
 | Cookie | `labflow_admin_session`，HttpOnly，SameSite=Lax，12h，HTTPS 时 Secure |
 | 登录 | `POST /api/auth/admin` → 设置 cookie |
 | 改密 | `PUT /api/auth/admin`，需已有 admin cookie，新密码 ≥4 位 |
@@ -465,7 +465,7 @@ src/__tests__/                            // 至少一个 round-trip 测试
 
 `AdminPasswordModal`、`AIImportModal`、`BlockerModal`、`ChecklistTemplateModal`、`DirectRequestModal`、`FeatureGuideModal`、`MemberManagerModal`、`MemberRegisterModal`、`MyProfileModal`、`NewTaskModal`、`OnboardingTour`、`ResourceModal`、`ReverseDDLModal`、`SettingsModal`、`StageSettingsModal`、`TaskLogicTreeModal`、`ViewCustomizerModal`。
 
-`MainApp.tsx:92-106` 实际只挂载 15 个唯一 modal；`MemberManagerModal` 与 `StageSettingsModal` 无 importer，属于孤儿组件。`MemberRegisterModal` 虽被挂载，但全库没有 `setIsRegisterModalOpen(true)`，永远 `return null`。
+`src/components/MainApp.tsx#MainApp` 实际只挂载 15 个唯一 modal；`MemberManagerModal` 与 `StageSettingsModal` 无 importer，属于孤儿组件。`MemberRegisterModal` 虽被挂载，但全库没有 `setIsRegisterModalOpen(true)`，永远 `return null`。
 
 层级约定：普通 modal `z-50`；逻辑树 `z-[75]`；新手引导 `z-80/81`。
 
@@ -775,11 +775,11 @@ UI 组合根       src/components/MainApp.tsx
 文件数变化后，用以下命令复核本文统计：
 
 ```powershell
-(Get-ChildItem src\components -Recurse -Filter *.tsx).Count   # 52
-(Get-ChildItem src\utils -Filter *.ts).Count                  # 27
-(Get-ChildItem src\lib -Filter *.ts).Count                    # 10
-(Get-ChildItem src\app\api -Recurse -Filter route.ts).Count    # 10
-(Get-ChildItem src\__tests__ -Filter *.test.ts).Count          # 16
+(Get-ChildItem src\components -Recurse -Filter *.tsx).Count
+(Get-ChildItem src\utils -Filter *.ts).Count
+(Get-ChildItem src\lib -Filter *.ts).Count
+(Get-ChildItem src\app\api -Recurse -Filter route.ts).Count
+(Get-ChildItem src\__tests__ -Filter *.test.ts).Count
 ```
 
 测试断言数：
@@ -802,6 +802,8 @@ foreach($f in $files){
 npm run agent-map
 head -12 graphify-out/GRAPH_REPORT.md
 ```
+
+引用代码一律写 `path#Symbol`，不写行号；`npm run lint` 的 `doc-*-reference` 规则会校验路径存在、符号确实在该文件声明。
 
 ---
 

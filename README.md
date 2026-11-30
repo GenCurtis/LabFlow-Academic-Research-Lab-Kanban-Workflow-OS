@@ -266,6 +266,8 @@ npm run agent-map         # rebuild (seconds); requires `uv tool install graphif
 graphify query "workspace sync"
 ```
 
+Docs and code comments cite code as `path#Symbol` (e.g. `src/lib/storeCore.ts#saveWorkspaceData`), never by line number; `npm run lint` verifies every such reference.
+
 ## Tech stack
 
 - [Next.js 14](https://nextjs.org/) (App Router, React 18) & [TypeScript](https://www.typescriptlang.org/)
