@@ -1,15 +1,43 @@
 import { LabMember, LabResource, Language, ProjectItem, StageConfig, TaskItem } from '@/types';
 
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDateOnlyParts(
+  dateStr: string
+): { year: number; month: number; day: number } | null {
+  const match = DATE_ONLY_PATTERN.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
 export const subtractDays = (dateStr: string, days: number): string => {
+  const parts = parseDateOnlyParts(dateStr);
+  if (parts) {
+    return new Date(Date.UTC(parts.year, parts.month - 1, parts.day - days))
+      .toISOString()
+      .split('T')[0];
+  }
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  d.setDate(d.getDate() - days);
+  d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString().split('T')[0];
 };
 
 export const formatDate = (dateStr?: string, lang: Language = 'zh'): string => {
   if (!dateStr) return lang === 'zh' ? '待定' : 'TBD';
-  const d = new Date(dateStr);
+  const parts = parseDateOnlyParts(dateStr);
+  const d = parts ? new Date(parts.year, parts.month - 1, parts.day) : new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   if (lang === 'zh') {
     return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
@@ -23,10 +51,15 @@ export const formatDate = (dateStr?: string, lang: Language = 'zh'): string => {
 
 export const getDaysRemaining = (deadlineStr?: string): number | null => {
   if (!deadlineStr) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const parts = parseDateOnlyParts(deadlineStr);
+  if (parts) {
+    const targetLocal = new Date(parts.year, parts.month - 1, parts.day);
+    return Math.round((targetLocal.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  }
   const target = new Date(deadlineStr).getTime();
   if (isNaN(target)) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
   const diffTime = target - today.getTime();
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 };

@@ -35,6 +35,7 @@ export const TaskDetailDrawer: React.FC = () => {
     pushChecklistItemToWeeklyTodo,
     currentUserId,
     viewMode,
+    moveTask,
     updateTask,
     deleteTask,
     members,
@@ -128,6 +129,9 @@ export const TaskDetailDrawer: React.FC = () => {
       assets,
       checklist,
     });
+    if (stage !== selectedTask.stage) {
+      moveTask(selectedTask.id, stage);
+    }
     setSelectedTask(null);
   };
 

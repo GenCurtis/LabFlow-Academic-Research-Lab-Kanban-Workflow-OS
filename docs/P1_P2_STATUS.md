@@ -41,6 +41,6 @@
 ## Structural constraints
 
 - `LabFlowContext.tsx` is ~3961 lines and at the lint ratchet ceiling; extract cache/serialize/action modules before adding more persisted fields.
-- `ArchitectureCloudView.tsx` is ~2420 lines and near its ratchet ceiling; new project UI should go into separate components.
+- `ArchitectureCloudView.tsx` was split (`ProjectEditorModal` and `ProjectLineageFields` extracted) down to ~1252 lines; keep new project UI in separate components.
 - `store.ts` is a 10-line facade; do not add implementation there.
 - Postgres has no live integration test in this environment; new JSON columns are code-level verified only.

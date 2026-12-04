@@ -814,11 +814,13 @@ const LabDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         data: latestWorkspaceRef.current,
         expectedRevision: serverRevisionRef.current,
       });
+      const bodyBytes =
+        typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(body).length : body.length;
       void fetch('/api/labflow', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body,
-        keepalive: body.length < 60_000,
+        keepalive: bodyBytes < 60_000,
       }).catch(() => {});
     };
 
@@ -1012,13 +1014,19 @@ const LabDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
     [notificationSettings.enabled]
   );
 
-  // Lightweight multi-user background polling every 12s when tab is active
+  // Lightweight multi-user background polling every 12s + immediate sync on tab focus
   useEffect(() => {
     if (!isHydrated) return;
 
-    const timer = setInterval(async () => {
+    let lastPollAt = 0;
+    let pollInFlight = false;
+    const pollServerWorkspace = async (force = false) => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      if (syncInFlightRef.current || pendingResyncRef.current) return;
+      if (pollInFlight || syncInFlightRef.current || pendingResyncRef.current) return;
+      const now = Date.now();
+      if (!force && now - lastPollAt < 3000) return;
+      lastPollAt = now;
+      pollInFlight = true;
 
       try {
         const res = await fetch('/api/labflow', { cache: 'no-store' });
@@ -1066,10 +1074,28 @@ const LabDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
         }
       } catch {
         // Keep current status on transient polling failures
+      } finally {
+        pollInFlight = false;
       }
-    }, 12000);
+    };
 
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      void pollServerWorkspace(true);
+    }, 12000);
+    const handleVisibilityPoll = () => {
+      if (document.visibilityState === 'visible') void pollServerWorkspace();
+    };
+    const handleFocusPoll = () => {
+      void pollServerWorkspace();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityPoll);
+    window.addEventListener('focus', handleFocusPoll);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityPoll);
+      window.removeEventListener('focus', handleFocusPoll);
+    };
   }, [isHydrated, applyServerSnapshot, fireBrowserNotification, flushWorkspaceToServer]);
 
   // Current Member & RBAC Derivation

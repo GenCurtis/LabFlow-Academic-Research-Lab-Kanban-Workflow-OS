@@ -89,6 +89,26 @@ export const GroupMeetingView: React.FC = () => {
     ? (language === 'zh' ? piMember.nameZh : piMember.nameEn)
     : (language === 'zh' ? '教授 1' : 'Professor 1');
 
+  const handleCopyWeeklyDigest = () => {
+    const md = generateMyWeeklyDigest(selectedMember !== 'all' ? selectedMember : undefined);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(md)
+        .then(() => {
+          addToast(
+            language === 'zh' ? '📋 个人周报已复制到剪贴板！' : '📋 Weekly Digest Copied!',
+            language === 'zh' ? '已生成 Markdown 周进展汇报，可直接粘贴。' : 'Markdown weekly digest copied to clipboard.',
+            'success'
+          );
+        })
+        .catch(() => {
+          setMinutesPreview(md);
+        });
+    } else {
+      setMinutesPreview(md);
+    }
+  };
+
   const handleExportMinutes = () => {
     const md = generateMeetingMinutesMarkdown({
       labName: t.labTitle,
@@ -188,7 +208,7 @@ export const GroupMeetingView: React.FC = () => {
 
             {/* Personal Weekly Digest */}
             <button
-              onClick={() => generateMyWeeklyDigest(selectedMember !== 'all' ? selectedMember : undefined)}
+              onClick={handleCopyWeeklyDigest}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500/50 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-medium text-xs transition-all shadow-sm"
               title={t.myWeeklyDigest}
             >

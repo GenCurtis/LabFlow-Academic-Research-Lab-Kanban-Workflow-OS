@@ -557,8 +557,8 @@ export const AIImportModal: React.FC = () => {
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
             <span>
               {language === 'zh'
-                ? '导入数据仅在当前浏览器本地安全存储，不上传外部服务器。'
-                : 'Data is securely stored strictly on your local browser.'}
+                ? '解析在本地浏览器完成，确认后同步至你的 LabFlow 工作区，不调用外部 AI 接口。'
+                : 'Parsing runs locally in your browser and saves to your LabFlow workspace; no external AI API is called.'}
             </span>
           </div>
 

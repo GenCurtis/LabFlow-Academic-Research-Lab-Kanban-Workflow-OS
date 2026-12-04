@@ -181,7 +181,7 @@ state change
 | 网络异常 | 同上 |
 | 手动重试 | `retryServerSync()` → `flushWorkspaceToServer({manual:true})` |
 
-页面隐藏/关闭时还有一次 `keepalive` 兜底 PUT（`src/context/LabFlowContext.tsx#flushPendingBeforeLeave`），`body.length < 60_000` 才带 `keepalive`。注意这里用的是 UTF-16 code units，不是字节数；中文/emoji 较多时实际字节会更大。
+页面隐藏/关闭时还有一次 `keepalive` 兜底 PUT（`src/context/LabFlowContext.tsx#flushPendingBeforeLeave`），按 UTF-8 字节数 `< 60_000` 决定是否带 `keepalive`。前台激活标签页每 12 秒及重新聚焦（`visibilitychange`/`focus`）时后台轮询 `GET /api/labflow`，本地无脏数据且服务器 revision 更高时热更新并触发桌面通知。
 
 若 hydration 时发现 `PENDING_OFFLINE_SYNC`：把缓存切片写入 `labflow_conflict_backup_v1`，加载服务器快照并清 pending；**不会**把陈旧离线编辑自动 rebase 后覆盖服务器。
 
@@ -285,9 +285,8 @@ saveWorkspaceData(nextData, expectedRevision, actor)
 
 > **ACCEPTED 语义只在 `moveTaskToStage` 中成立**：直接 `updateTask({ stage: 'ACCEPTED' })`
 > 只设 `completedAt`，不会把 `progress` 设为 100（`src/context/LabFlowContext.tsx#updateTask`）。
-> `KanbanCardInlineEditor` 改阶段会先 `updateTask`，stage 变化时再调用 `moveTask`；
-> `TaskDetailDrawer` 只调用 `updateTask`，不调用 `moveTask`。所以从 Drawer 直接把 stage
-> 改成 ACCEPTED 时，progress 不会自动变 100 —— “ACCEPTED 一定 100%”不能作为全局不变量。
+> `KanbanCardInlineEditor` 与 `TaskDetailDrawer` 改阶段时都会在 `updateTask` 之后按需调用 `moveTask`
+> 以保持 `progress=100` 和同列排序一致；其他直接调 `updateTask` 的调用方仍需显式通过 `moveTask`。
 
 ---
 
@@ -460,7 +459,7 @@ src/__tests__/                            // 至少一个 round-trip 测试
 | :--- | ---: | :--- |
 | `KanbanBoard.tsx` | 645 | 默认视图；`@hello-pangea/dnd`；columns/grouped/matrix 三布局；DDL 排序时禁用拖拽 |
 | `GanttView.tsx` | 860 | 周/月尺度、项目/分类/阶段分组、progress slider、±7 天平移；CSS 百分比定位 |
-| `ArchitectureCloudView.tsx` | 2372 | 最大单体；项目云/分类/词云/学期继承/外联；内嵌 `ProjectEditorModal`；Blob 导出 SVG/Markdown |
+| `ArchitectureCloudView.tsx` | 1252 | 项目云/分类/词云/学期继承/外联；引用独立的 `ProjectEditorModal`；Blob 导出 SVG/Markdown |
 | `WeeklyTodosView.tsx` | 1289 | 周切换、成员筛选、快速添加、模板注入、验收/退回、互评模式 |
 | `RequestsView.tsx` | 552 | inbox/sent/public feed；PRIVATE/PUBLIC 可见性 |
 | `GroupMeetingView.tsx` | 525 | 计时器、成员轮询、卡点/任务汇总、Markdown 纪要 + 剪贴板 |
@@ -529,7 +528,7 @@ src/__tests__/                            // 至少一个 round-trip 测试
 | `assets.ts` | 外链清洗/预设/编辑行往返 | 拒绝 `javascript:`/`data:`；按 label+url 去重 |
 | `avatar.ts` | initials SVG + canvas 压缩 | 浏览器 API；Node 测试不能压缩 |
 | `confetti.ts` | 动态 import canvas-confetti | 仅浏览器；失败 warn |
-| `date.ts` | 减天数/格式化/倒计时/会议纪要 | 纯日期字符串按 UTC 解析、本地取年月日，负时区可能差 1 天 |
+| `date.ts` | 减天数/格式化/倒计时/会议纪要 | 纯 `YYYY-MM-DD` 显式按本地/UTC 日历解析，避免负时区与夏令时偏移 |
 | `desktopNotifications.ts` | 前后快照 diff → 浏览器通知 | 不提醒自己；只认最新回复 |
 | `directRequests.ts` | 请求可见性 + 清洗 | PRIVATE 仅收发双方；非法值回退 |
 | `i18n.ts` | 语言解析/角色标题/演示数据翻译 | `?lang` > 保存 > 浏览器 > zh；只翻译内置演示文案 |
@@ -695,8 +694,7 @@ Dockerfile 要点：`node:20-alpine`；`npm ci`；builder 跑 `prisma generate` 
 | 低 | `weeklyDigest` 缺字段输出 `undefined`/0 | 任务无 venue/progress 时 |
 | 低 | keepalive 大小判断用 UTF-16 code units | 中文/emoji 多时实际字节超过 60KB |
 | 低 | 两套编辑面/两套 DnD | 字段/行为漂移 |
-| 低 | 死入口组件 | MemberManager/StageSettings 孤儿；MemberRegister 挂载但不可达 |
-| 法务 | README 写 MIT，LICENSE 是 AGPL-3.0 | 分发/商用前必须统一 |
+| 低 | 死入口组件 | MemberManager/StageSettings 孤儿 |
 
 ---
 

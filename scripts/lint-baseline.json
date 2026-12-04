@@ -5,16 +5,17 @@
   "growthGraceBytes": 0.1,
   "fileLines": {
     "src/components/settings/NotificationsTab.tsx": 1112,
-    "src/components/ArchitectureCloudView.tsx": 2372,
+    "src/components/ArchitectureCloudView.tsx": 1252,
     "src/components/WeeklyTodosView.tsx": 1289,
     "src/context/LabFlowContext.tsx": 3791,
     "src/data/cabLabPreset.ts": 1129
   },
   "reasons": {
+    "src/components/ArchitectureCloudView.tsx": "Extracted ProjectEditorModal and ProjectLineageFields into standalone components; baseline lowered to the new size.",
     "src/context/LabFlowContext.tsx": "Context type and cache helpers moved to labDataContextType.ts / workspaceCache.ts (2026-11-29); baseline lowered to the new size. Next split: auth actions and sync engine."
   },
   "fileBytes": {
-    "src/components/ArchitectureCloudView.tsx": 108511,
+    "src/components/ArchitectureCloudView.tsx": 59343,
     "src/context/LabFlowContext.tsx": 129437,
     "src/components/WeeklyTodosView.tsx": 61625,
     "src/components/settings/NotificationsTab.tsx": 48999,
